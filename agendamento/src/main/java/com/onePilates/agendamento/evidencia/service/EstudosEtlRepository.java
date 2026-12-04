@@ -36,6 +36,7 @@ public class EstudosEtlRepository {
     private volatile JdbcTemplate jdbcTemplate;
     private HikariDataSource dataSourceEtl;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public EstudosEtlRepository(DataSource dataSourcePrincipal,
                                 @Value("${app.etl.datasource.url:}") String url,
                                 @Value("${app.etl.datasource.username:}") String usuario,

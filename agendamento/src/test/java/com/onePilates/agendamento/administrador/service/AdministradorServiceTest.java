@@ -44,6 +44,9 @@ class AdministradorServiceTest {
     @Mock
     private ImagemService imagemService;
 
+    @Mock
+    private com.onePilates.agendamento.email.service.RabbitMQProducer rabbitMQProducer;
+
     @InjectMocks
     private AdministradorService administradorService;
 

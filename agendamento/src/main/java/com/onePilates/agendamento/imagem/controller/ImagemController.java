@@ -55,6 +55,10 @@ public class ImagemController {
         }
 
         String caminhoRelativo = caminho.replace('\\', '/');
+        // "/{*caminho}" entrega o caminho com a barra inicial; sem tirá-la, resolve() sai da pasta
+        while (caminhoRelativo.startsWith("/")) {
+            caminhoRelativo = caminhoRelativo.substring(1);
+        }
         if (caminhoRelativo.startsWith("imagens/")) {
             caminhoRelativo = caminhoRelativo.substring("imagens/".length());
         }

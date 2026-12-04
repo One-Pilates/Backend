@@ -51,17 +51,22 @@ class ImagemControllerTest {
 
     @AfterEach
     void tearDown() throws IOException {
-        // Limpar arquivos de teste criados
+        // Apaga só o que os testes criaram; a pasta imagens/ tem arquivos versionados
         if (Files.exists(imagensDir)) {
-            Files.walk(imagensDir)
-                    .sorted((a, b) -> -a.compareTo(b)) // Deletar arquivos antes dos diretórios
-                    .forEach(path -> {
-                        try {
-                            Files.deleteIfExists(path);
-                        } catch (IOException e) {
-                            // Ignorar erros ao deletar
-                        }
-                    });
+            try (var itens = Files.walk(imagensDir)) {
+                itens.sorted((a, b) -> -a.compareTo(b))
+                        .filter(p -> {
+                            String nome = imagensDir.relativize(p).toString().toLowerCase();
+                            return nome.startsWith("test") || nome.startsWith("subdiretorio") || nome.startsWith("professor_123");
+                        })
+                        .forEach(p -> {
+                            try {
+                                Files.deleteIfExists(p);
+                            } catch (IOException e) {
+                                // ignora
+                            }
+                        });
+            }
         }
     }
 
@@ -157,10 +162,10 @@ class ImagemControllerTest {
 
     @Test
     void servirImagem_DeveRetornar200_QuandoArquivoComExtensaoDesconhecida() throws Exception {
-        File testFile = imagensDir.resolve("test_unknown_controller.bmp").toFile();
+        File testFile = imagensDir.resolve("test_unknown_controller.zzq").toFile();
         testFile.createNewFile();
         
-        mockMvc.perform(get("/api/imagens/imagens/test_unknown_controller.bmp"))
+        mockMvc.perform(get("/api/imagens/imagens/test_unknown_controller.zzq"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/octet-stream"));
     }

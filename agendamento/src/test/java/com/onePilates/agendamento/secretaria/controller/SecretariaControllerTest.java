@@ -7,6 +7,7 @@ import com.onePilates.agendamento.dashboard.dto.ResponsDashSecretariaAdmDTO;
 import com.onePilates.agendamento.funcionario.repository.FuncionarioRepository;
 import com.onePilates.agendamento.model.Secretaria;
 import com.onePilates.agendamento.secretaria.dto.SecretariaDTO;
+import com.onePilates.agendamento.model.enums.Role;
 import com.onePilates.agendamento.secretaria.dto.SecretariaResponseDTO;
 import com.onePilates.agendamento.secretaria.service.SecretariaService;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,6 +64,7 @@ class SecretariaControllerTest {
         dto.setNotificacaoAtiva(true);
         dto.setCargo("Secretária");
         dto.setSenha("senha123");
+        dto.setRole(Role.SECRETARIA);
 
         responseDTO = new SecretariaResponseDTO();
         responseDTO.setId(1L);
