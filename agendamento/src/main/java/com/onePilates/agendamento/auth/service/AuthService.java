@@ -292,7 +292,9 @@ public class AuthService {
             }
             Funcionario funcionario = buscarFuncionarioPorEmail(email);
 
-            if (!funcionario.getCodigoVerificacao().equals(codigoVerificacao)) {
+            // sem código gerado (ou nunca pedido) é código inválido, não erro 500
+            if (funcionario.getCodigoVerificacao() == null || !funcionario.getCodigoVerificacao().equals(codigoVerificacao)
+                    || funcionario.getDataUltimaCriacaoCodigo() == null) {
                 throw new CodigoInvalidoException("Código inválido");
             }
 
