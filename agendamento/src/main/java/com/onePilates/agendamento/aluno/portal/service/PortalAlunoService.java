@@ -197,7 +197,18 @@ public class PortalAlunoService {
     }
 
     DashboardAlunoDTO dashboard(String email, LocalDate de, LocalDate ate, LocalDateTime agora) {
-        Aluno aluno = alunoDoToken(email);
+        return montarDashboard(alunoDoToken(email), de, ate, agora);
+    }
+
+    /** Painel de um aluno pelo id, para a gestão (admin e secretaria) visualizar no filtro de usuários. */
+    @Transactional(readOnly = true)
+    public DashboardAlunoDTO dashboardDoAluno(Long alunoId, LocalDate de, LocalDate ate) {
+        Aluno aluno = alunoRepository.findById(alunoId)
+                .orElseThrow(() -> new EntidadeNaoEncontradaException("Aluno não encontrado"));
+        return montarDashboard(aluno, de, ate, LocalDateTime.now());
+    }
+
+    private DashboardAlunoDTO montarDashboard(Aluno aluno, LocalDate de, LocalDate ate, LocalDateTime agora) {
         LocalDate fim = ate != null ? ate : agora.toLocalDate();
         LocalDate inicio = de != null ? de : fim.minusDays(29);
         validarIntervalo(inicio, fim);
