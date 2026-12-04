@@ -18,6 +18,9 @@ public interface AgendamentoAlunoRepository extends JpaRepository<AgendamentoAlu
     
     @EntityGraph(attributePaths = {"agendamento", "aluno"})
     List<AgendamentoAluno> findByAgendamentoId(Long agendamentoId);
+
+    /** O professor já teve (ou terá) este aluno em alguma aula. */
+    boolean existsByAgendamento_Professor_IdAndAluno_Id(Long professorId, Long alunoId);
     
     @EntityGraph(attributePaths = {"agendamento", "aluno"})
     Optional<AgendamentoAluno> findByAgendamentoAndAluno(Agendamento agendamento, Aluno aluno);

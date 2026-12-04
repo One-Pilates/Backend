@@ -35,3 +35,8 @@ logging.level.org.hibernate.type.descriptor.sql=${LOG_SQL_TYPE:TRACE}
 
 # IA Configuration
 groq.api.key={Key do Groq}
+
+# Base de evidencias do ETL (procedure buscar_estudos_para_aula). Vazio = usa o datasource principal.
+app.etl.datasource.url=${ETL_DB_URL:}
+app.etl.datasource.username=${ETL_DB_USERNAME:}
+app.etl.datasource.password=${ETL_DB_PASSWORD:}
