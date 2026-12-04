@@ -2,7 +2,9 @@ package com.onePilates.agendamento.professor.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.onePilates.agendamento.auth.security.JwtUtil;
+import com.onePilates.agendamento.auth.security.UsuarioLogado;
 import com.onePilates.agendamento.config.TestSecurityConfig;
+import com.onePilates.agendamento.model.Professor;
 import com.onePilates.agendamento.dashboard.dto.RespostaDashProfessoraDTO;
 import com.onePilates.agendamento.funcionario.repository.FuncionarioRepository;
 import com.onePilates.agendamento.model.enums.Role;
@@ -23,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -32,7 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(ProfessorController.class)
-@Import(TestSecurityConfig.class)
+@Import({TestSecurityConfig.class, UsuarioLogado.class})
 class ProfessorControllerTest {
 
     @Autowired
@@ -228,8 +231,11 @@ class ProfessorControllerTest {
     }
 
     @Test
-    @WithMockUser(authorities = {"PROFESSOR"})
+    @WithMockUser(username = "professor@teste.com", authorities = {"PROFESSOR"})
     void buscarPorIdDados_DeveRetornar200_QuandoProfessor() throws Exception {
+        Professor professor = new Professor();
+        professor.setId(1L);
+        when(funcionarioRepository.findByEmail("professor@teste.com")).thenReturn(Optional.of(professor));
         RespostaDashProfessoraDTO dashDTO = new RespostaDashProfessoraDTO();
         when(professorService.respostaDashProfessora(1L, 30)).thenReturn(dashDTO);
 
@@ -237,6 +243,28 @@ class ProfessorControllerTest {
                 .andExpect(status().isOk());
 
         verify(professorService).respostaDashProfessora(1L, 30);
+    }
+
+    @Test
+    @WithMockUser(username = "professor@teste.com", authorities = {"PROFESSOR"})
+    void buscarPorIdDados_DeveRetornar403_QuandoProfessorConsultaOutroProfessor() throws Exception {
+        Professor professor = new Professor();
+        professor.setId(1L);
+        when(funcionarioRepository.findByEmail("professor@teste.com")).thenReturn(Optional.of(professor));
+
+        mockMvc.perform(get("/api/professores/2/30"))
+                .andExpect(status().isForbidden());
+
+        verify(professorService, never()).respostaDashProfessora(any(), any());
+    }
+
+    @Test
+    @WithMockUser(authorities = {"SECRETARIA"})
+    void buscarPorIdDados_DeveRetornar200_QuandoSecretaria() throws Exception {
+        when(professorService.respostaDashProfessora(2L, 30)).thenReturn(new RespostaDashProfessoraDTO());
+
+        mockMvc.perform(get("/api/professores/2/30"))
+                .andExpect(status().isOk());
     }
 
     @Test

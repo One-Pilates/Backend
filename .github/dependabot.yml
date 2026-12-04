@@ -1,0 +1,22 @@
+# Atualizações automáticas e alertas de dependências (Dependabot).
+version: 2
+updates:
+  - package-ecosystem: "maven"
+    directory: "/agendamento"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    target-branch: "development"
+    groups:
+      spring:
+        patterns: ["org.springframework*"]
+  - package-ecosystem: "docker"
+    directory: "/agendamento"
+    schedule:
+      interval: "weekly"
+    target-branch: "development"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    target-branch: "development"

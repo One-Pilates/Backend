@@ -5,6 +5,7 @@ import com.onePilates.agendamento.auth.security.JwtAuthFilter;
 import com.onePilates.agendamento.auth.security.JwtUtil;
 import com.onePilates.agendamento.funcionario.repository.FuncionarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -19,6 +20,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
+import java.util.List;
 
 @Configuration
 @EnableMethodSecurity(prePostEnabled = true)
@@ -27,6 +29,10 @@ public class SecurityConfig {
     private final JwtUtil jwtUtil;
     private final FuncionarioRepository funcionarioRepository;
     private final AlunoRepository alunoRepository;
+
+    /** Origens aceitas pelo CORS, separadas por vírgula (app.cors.allowed-origins / CORS_ALLOWED_ORIGINS). */
+    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:8082,http://localhost:4173}")
+    private String allowedOrigins;
 
     public SecurityConfig(JwtUtil jwtUtil, FuncionarioRepository funcionarioRepository) {
         this(jwtUtil, funcionarioRepository, null);
@@ -53,10 +59,8 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         
-        // Permitir todas as origens (em produção, usar origens específicas)
-        // Nota: Quando allowCredentials é false, podemos usar "*"
-        // Se precisar de credentials, especificar origens: Arrays.asList("http://localhost:5173", "http://localhost:3000")
-        configuration.setAllowedOriginPatterns(Arrays.asList("*"));
+        // Só as origens configuradas (nunca "*"): app.cors.allowed-origins / CORS_ALLOWED_ORIGINS
+        configuration.setAllowedOriginPatterns(origensPermitidas());
         
         // Métodos HTTP permitidos
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
@@ -64,9 +68,7 @@ public class SecurityConfig {
         // Headers permitidos
         configuration.setAllowedHeaders(Arrays.asList("*"));
         
-        // Permitir envio de credenciais (cookies, auth headers)
-        // Nota: Se usar setAllowedOriginPatterns("*"), allowCredentials deve ser false
-        // Para usar true, especificar origens específicas em setAllowedOrigins
+        // O token vai no header Authorization, sem cookies
         configuration.setAllowCredentials(false);
         
         // Tempo de cache para preflight requests (1 hora)
@@ -98,5 +100,19 @@ public class SecurityConfig {
                 .addFilterBefore(jwtAuthFilter(), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    List<String> origensPermitidas() {
+        String valor = (allowedOrigins == null || allowedOrigins.isBlank())
+                ? "http://localhost:5173,http://localhost:8082,http://localhost:4173"
+                : allowedOrigins;
+        List<String> origens = Arrays.stream(valor.split(","))
+                .map(String::trim)
+                .filter(o -> !o.isEmpty() && !"*".equals(o))
+                .toList();
+        if (origens.isEmpty()) {
+            throw new IllegalStateException("app.cors.allowed-origins precisa listar ao menos uma origem (\"*\" não é aceito)");
+        }
+        return origens;
     }
 }

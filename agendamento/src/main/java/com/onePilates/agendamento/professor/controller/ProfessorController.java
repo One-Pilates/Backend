@@ -8,7 +8,9 @@ import com.onePilates.agendamento.professor.service.ProfessorService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import com.onePilates.agendamento.auth.security.UsuarioLogado;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -21,9 +23,16 @@ import java.util.List;
 public class ProfessorController {
 
     private final ProfessorService professorService;
+    private final UsuarioLogado usuarioLogado;
 
     public ProfessorController(ProfessorService professorService) {
+        this(professorService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ProfessorController(ProfessorService professorService, UsuarioLogado usuarioLogado) {
         this.professorService = professorService;
+        this.usuarioLogado = usuarioLogado;
     }
 
     @PostMapping
@@ -71,11 +80,16 @@ public class ProfessorController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Dashboard do professor: o próprio professor, a secretaria e o administrador. */
     @GetMapping("/{id}/{qtdUltimosDias}")
-    @PreAuthorize("hasAnyAuthority('ADMINISTRADOR', 'PROFESSOR')")
+    @PreAuthorize("hasAnyAuthority('ADMINISTRADOR', 'SECRETARIA', 'PROFESSOR')")
     public ResponseEntity<RespostaDashProfessoraDTO> buscarPorIdDados(
             @PathVariable Long id,
-            @PathVariable Integer qtdUltimosDias) {
+            @PathVariable Integer qtdUltimosDias,
+            Authentication authentication) {
+        if (usuarioLogado != null) {
+            usuarioLogado.exigirProfessorProprioOuGestao(authentication, id);
+        }
         
         // Validação de parâmetros
         if (id == null || id <= 0) {

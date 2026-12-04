@@ -4,6 +4,7 @@ import com.onePilates.agendamento.model.Funcionario;
 import com.onePilates.agendamento.model.enums.Role;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +20,15 @@ public class JwtUtil {
 
     @Value("${app.jwt.expiration-ms:86400000}")
     private long expirationMs;
+
+    /** Falha na subida se JWT_SECRET faltar ou for curto, em vez de falhar no primeiro login. */
+    @PostConstruct
+    void validarSegredo() {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("JWT_SECRET não definido. Configure app.jwt.secret com pelo menos 32 bytes.");
+        }
+        getSigningKey();
+    }
 
     private Key getSigningKey() {
         byte[] keyBytes;

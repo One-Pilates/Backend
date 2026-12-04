@@ -18,9 +18,12 @@ public interface FerramentaIA {
     /** JSON Schema dos parâmetros (type=object). */
     Map<String, Object> parametros();
 
-    /** Perfis que podem usar a tool. Por padrão, todos (espelhe o @PreAuthorize do controller equivalente). */
+    /**
+     * Perfis que podem usar a tool. Por padrão, só os funcionários (o aluno nunca usa o agente).
+     * Espelhe o @PreAuthorize do controller equivalente quando ele for mais restrito.
+     */
     default Set<Role> rolesPermitidas() {
-        return EnumSet.allOf(Role.class);
+        return EnumSet.of(Role.ADMINISTRADOR, Role.SECRETARIA, Role.PROFESSOR);
     }
 
     /** Executa e devolve algo serializável em JSON (Map, List, String...). */
