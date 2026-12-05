@@ -247,4 +247,38 @@ class AgentServiceTest {
         assertThat(progresso.iniciados).contains("Executando ?");
         assertThat(DescricaoAcoes.da("dashboard_geral")).isEqualTo("Montando o dashboard geral");
     }
+
+    @Test
+    void resultadoGrandeVaiCortadoParaOModeloECom413EncurtaETentaDeNovo() {
+        String grande = "x".repeat(AgentService.LIMITE_RESULTADO + 500);
+        when(groq.chatComTools(any(), any(), anyDouble(), anyInt()))
+                .thenReturn(pedeTools(chamada("c1", "listar", "{}")))
+                .thenThrow(new RuntimeException("API da Groq retornou erro 413: Request too large"))
+                .thenReturn(texto("Aqui estão"));
+        AgentService agente = agente(ferramenta("listar", EnumSet.allOf(Role.class), (a, u) -> Map.of("dados", grande)));
+
+        String r = agente.executar(ADMIN, "aulas da semana", "aulas da semana", List.of(), progresso);
+
+        assertThat(r).isEqualTo("Aqui estão");
+        ArgumentCaptor<List<Map<String, Object>>> msgs = ArgumentCaptor.forClass(List.class);
+        verify(groq, times(3)).chatComTools(msgs.capture(), any(), anyDouble(), anyInt());
+        String enviado = (String) msgs.getAllValues().get(2).stream()
+                .filter(m -> "tool".equals(m.get("role"))).findFirst().orElseThrow().get("content");
+        assertThat(enviado).startsWith("{\"dados\":\"xxx").contains("RESULTADO CORTADO: mostrados "
+                + AgentService.LIMITE_RESULTADO_413);
+    }
+
+    @Test
+    void erroQueNaoE413OuSemNadaParaEncurtarPropaga() {
+        when(groq.chatComTools(any(), any(), anyDouble(), anyInt()))
+                .thenThrow(new RuntimeException("API da Groq retornou erro 413: grande"));
+        AgentService agente = agente(ferramenta("listar", EnumSet.allOf(Role.class), (a, u) -> List.of()));
+        assertThatThrownBy(() -> agente.executar(ADMIN, "oi", "oi", List.of(), progresso)).hasMessageContaining("413");
+
+        assertThat(AgentService.limitar(null, 10)).isNull();
+        assertThat(AgentService.limitar("curto", 10)).isEqualTo("curto");
+        List<Map<String, Object>> msgs = new java.util.ArrayList<>(List.of(Map.of("role", "tool", "content", "pequeno"),
+                Map.of("role", "user", "content", "y".repeat(5000))));
+        assertThat(AgentService.encurtarResultados(msgs)).isFalse();
+    }
 }

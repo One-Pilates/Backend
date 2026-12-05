@@ -16,7 +16,8 @@ import java.util.Map;
 public class ListarAgendamentosTool implements FerramentaIA {
 
     private static final int MAX_DIAS = 31;
-    private static final int MAX_AULAS = 40;
+    // cada aula vira ~80 tokens; com 20 o resultado cabe no limite de tokens por requisição do plano gratuito da Groq
+    private static final int MAX_AULAS = 20;
 
     private final AgendamentoRepository agendamentoRepository;
 

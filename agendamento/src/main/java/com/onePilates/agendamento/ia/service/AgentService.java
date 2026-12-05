@@ -30,6 +30,10 @@ public class AgentService {
     /** Folga para modelos de raciocínio: parte do limite é gasta "pensando" antes do texto da resposta. */
     private static final int MAX_TOKENS_RESPOSTA = 2000;
     private static final int TAMANHO_LOG = 300;
+    /** Resultado de ferramenta mandado ao modelo (~1.500 tokens). O plano gratuito da Groq recusa requisição acima de 8.000 tokens. */
+    static final int LIMITE_RESULTADO = 4500;
+    /** Corte mais agressivo quando a Groq ainda assim recusa por tamanho (erro 413). */
+    static final int LIMITE_RESULTADO_413 = 1500;
 
     private static final String SYSTEM_PROMPT = """
             Você é a OneIA, assistente inteligente oficial do sistema de agendamento do estúdio OnePilates. Responda em português do Brasil, de forma curta e objetiva.
@@ -120,7 +124,7 @@ public class AgentService {
             // a chamada ao modelo é a parte lenta: vira um passo visível enquanto espera
             Long acaoModelo = progresso.iniciar(passo == 1 ? "Analisando o seu pedido" : "Analisando os resultados");
             try {
-                resposta = groqClient.chatComTools(mensagens, definicoes, 0.1, MAX_TOKENS_RESPOSTA);
+                resposta = consultarModelo(mensagens, definicoes);
                 progresso.finalizar(acaoModelo, true);
             } catch (RuntimeException e) {
                 progresso.finalizar(acaoModelo, false);
@@ -161,12 +165,51 @@ public class AgentService {
                 mensagens.add(Map.of(
                         "role", "tool",
                         "tool_call_id", String.valueOf(call.get("id")),
-                        "content", resultado));
+                        "content", limitar(resultado, LIMITE_RESULTADO)));
             }
         }
         log.warn("[IA][agente] Limite de {} passos atingido sem resposta final ({} ms)",
                 MAX_PASSOS, System.currentTimeMillis() - inicio);
         return "Não consegui concluir o pedido dentro do limite de passos.";
+    }
+
+    /** Se a Groq recusar por tamanho (413), encurta os resultados das ferramentas e tenta uma vez mais. */
+    private Map<String, Object> consultarModelo(List<Map<String, Object>> mensagens, List<Map<String, Object>> definicoes) {
+        try {
+            return groqClient.chatComTools(mensagens, definicoes, 0.1, MAX_TOKENS_RESPOSTA);
+        } catch (RuntimeException e) {
+            if (e.getMessage() == null || !e.getMessage().contains("erro 413") || !encurtarResultados(mensagens)) {
+                throw e;
+            }
+            log.warn("[IA][agente] Requisição grande demais para a Groq (413); resultados encurtados, tentando de novo");
+            return groqClient.chatComTools(mensagens, definicoes, 0.1, MAX_TOKENS_RESPOSTA);
+        }
+    }
+
+    /** @return true se algum resultado foi encurtado */
+    static boolean encurtarResultados(List<Map<String, Object>> mensagens) {
+        boolean mudou = false;
+        for (int i = 0; i < mensagens.size(); i++) {
+            Map<String, Object> m = mensagens.get(i);
+            Object conteudo = m.get("content");
+            if ("tool".equals(m.get("role")) && conteudo != null && conteudo.toString().length() > LIMITE_RESULTADO_413) {
+                Map<String, Object> curta = new HashMap<>(m);
+                curta.put("content", limitar(conteudo.toString(), LIMITE_RESULTADO_413));
+                mensagens.set(i, curta);
+                mudou = true;
+            }
+        }
+        return mudou;
+    }
+
+    /** Corta o resultado e avisa o modelo, para ele dizer ao usuário que mostrou só parte. */
+    static String limitar(String resultado, int limite) {
+        if (resultado == null || resultado.length() <= limite) {
+            return resultado;
+        }
+        return resultado.substring(0, limite) + "... [RESULTADO CORTADO: mostrados " + limite + " de "
+                + resultado.length() + " caracteres. Diga ao usuário que exibiu só parte e sugira filtrar ou "
+                + "usar um período menor.]";
     }
 
     private String nomeDaTool(Map<String, Object> call) {
