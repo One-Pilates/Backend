@@ -7,6 +7,8 @@ import com.onePilates.agendamento.dashboard.dto.RespostaDashProfessoraDTO;
 import com.onePilates.agendamento.dashboard.dto.DashboardEtlDTO;
 import com.onePilates.agendamento.dashboard.service.DashboardEtlService;
 import com.onePilates.agendamento.dashboard.service.DashboardService;
+import com.onePilates.agendamento.dashboard.service.TendenciasService;
+import com.onePilates.agendamento.dashboard.dto.TendenciasDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -27,12 +29,23 @@ public class DashboardController {
     private final DashboardService dashboardService;
     private final UsuarioLogado usuarioLogado;
     private final DashboardEtlService dashboardEtlService;
+    private final TendenciasService tendenciasService;
 
     public DashboardController(DashboardService dashboardService, UsuarioLogado usuarioLogado,
-                               DashboardEtlService dashboardEtlService) {
+                               DashboardEtlService dashboardEtlService, TendenciasService tendenciasService) {
         this.dashboardService = dashboardService;
         this.usuarioLogado = usuarioLogado;
         this.dashboardEtlService = dashboardEtlService;
+        this.tendenciasService = tendenciasService;
+    }
+
+    @GetMapping("/tendencias")
+    @PreAuthorize("hasAnyAuthority('ADMINISTRADOR', 'SECRETARIA', 'PROFESSOR')")
+    @Operation(summary = "Especialidade mais procurada, divisão por especialidade e linha do tempo de agendamentos")
+    public ResponseEntity<TendenciasDTO> tendencias(@RequestParam(defaultValue = "30") int dias,
+                                                    @RequestParam(required = false) Long professorId,
+                                                    Authentication auth) {
+        return ResponseEntity.ok(tendenciasService.tendencias(dias, professorId, usuarioLogado.funcionario(auth)));
     }
 
     @GetMapping("/etl")

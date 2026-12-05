@@ -6,6 +6,7 @@ import com.onePilates.agendamento.config.TestSecurityConfig;
 import com.onePilates.agendamento.dashboard.dto.DashboardEtlDTO;
 import com.onePilates.agendamento.dashboard.service.DashboardEtlService;
 import com.onePilates.agendamento.dashboard.service.DashboardService;
+import com.onePilates.agendamento.dashboard.service.TendenciasService;
 import com.onePilates.agendamento.funcionario.repository.FuncionarioRepository;
 import com.onePilates.agendamento.model.Professor;
 import com.onePilates.agendamento.model.enums.Role;
@@ -36,6 +37,8 @@ class DashboardControllerTest {
     private DashboardService dashboardService;
     @MockBean
     private DashboardEtlService dashboardEtlService;
+    @MockBean
+    private TendenciasService tendenciasService;
     @MockBean
     private JwtUtil jwtUtil;
     @MockBean
@@ -93,5 +96,19 @@ class DashboardControllerTest {
     @WithMockUser(username = "aluno@one.com", authorities = "ALUNO")
     void alunoNaoVeBaseDeEvidencias() throws Exception {
         mockMvc.perform(get("/api/dashboard/etl")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "adm@one.com", authorities = "ADMINISTRADOR")
+    void adminVeTendenciasFiltradasPorProfessor() throws Exception {
+        logado("adm@one.com", 1L, Role.ADMINISTRADOR);
+        mockMvc.perform(get("/api/dashboard/tendencias?dias=90&professorId=5")).andExpect(status().isOk());
+        verify(tendenciasService).tendencias(eq(90), eq(5L), any());
+    }
+
+    @Test
+    @WithMockUser(username = "aluno@one.com", authorities = "ALUNO")
+    void alunoNaoVeTendencias() throws Exception {
+        mockMvc.perform(get("/api/dashboard/tendencias")).andExpect(status().isForbidden());
     }
 }
