@@ -33,10 +33,7 @@ public class MinhasAusenciasTool implements FerramentaIA {
 
     @Override
     public String descricao() {
-        return "Gerencia as ausências do PRÓPRIO professor logado. acao=listar mostra as ausências; "
-                + "acao=registrar cria uma ausência (precisa de dataInicio, dataFim e motivo); "
-                + "acao=cancelar apaga uma ausência pelo ausenciaId. Só use registrar ou cancelar quando o usuário pedir "
-                + "explicitamente. Datas no formato AAAA-MM-DD (dia inteiro) ou AAAA-MM-DDTHH:MM.";
+        return "Ausências do próprio professor logado: listar, registrar (dataInicio, dataFim, motivo) ou cancelar (ausenciaId). Datas AAAA-MM-DD ou AAAA-MM-DDTHH:MM.";
     }
 
     /** Só professor, e só sobre si mesmo. */
@@ -50,7 +47,7 @@ public class MinhasAusenciasTool implements FerramentaIA {
                 "properties", Map.of(
                         "acao", Map.of("type", "string", "enum", List.of("listar", "registrar", "cancelar")),
                         "dataInicio", Map.of("type", "string"),
-                        "dataFim", Map.of("type", "string", "description", "Se for um dia só, repita a data de início"),
+                        "dataFim", Map.of("type", "string", "description", "igual ao início se for um dia"),
                         "motivo", Map.of("type", "string"),
                         "ausenciaId", Map.of("type", "integer")),
                 "required", List.of("acao"));

@@ -30,10 +30,7 @@ public class ListarAgendamentosTool implements FerramentaIA {
 
     @Override
     public String descricao() {
-        return "Lista as aulas agendadas em um dia ou em um período (máximo 31 dias), em ordem de data, com id, horário, "
-                + "professor, sala, especialidade e alunos (id e nome). Para um dia use dataInicio igual a dataFim. "
-                + "Aceita filtrar por professorId e/ou alunoId. Para 'semana', 'amanhã', 'mês' etc., calcule as datas "
-                + "e chame direto, sem pedir ao usuário.";
+        return "Lista as aulas de um dia ou período (até 31 dias) com id, horário, professor, sala, especialidade e alunos. Um dia: dataInicio = dataFim. Filtros opcionais professorId e alunoId.";
     }
 
     @Override

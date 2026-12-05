@@ -41,13 +41,7 @@ public class CriarAgendamentosRecorrentesTool implements FerramentaIA {
 
     @Override
     public String descricao() {
-        return "Agenda a mesma aula toda semana em um dia útil fixo (SEGUNDA a SEXTA, ex.: 'todas as quintas às 10h') "
-                + "dentro de um período de NO MÁXIMO 6 meses, com professor, sala, especialidade e alunos. "
-                + "PROIBIDO agendar aos sábados ou domingos. O horário deve ser hora cheia entre 08:00 e 19:00. "
-                + "Cada data é criada em separado: as que o sistema recusar não impedem as outras e voltam em 'falhas' com o motivo. "
-                + "Se o usuário pedir recorrência e NÃO informar até quando, pergunte o período (máximo 6 meses) antes de chamar; "
-                + "nunca assuma o período. Descubra antes todos os ids com as tools de consulta (buscar_alunos, "
-                + "listar_professores_e_salas, listar_especialidades). Para uma aula única use criar_agendamento.";
+        return "Marca a mesma aula toda semana num dia útil fixo, por até 6 meses. Cada data é criada à parte; as recusadas voltam em 'falhas' com o motivo.";
     }
 
     /** Mesma permissão do POST /api/agendamentos. */
@@ -60,13 +54,13 @@ public class CriarAgendamentosRecorrentesTool implements FerramentaIA {
                 "type", "object",
                 "properties", Map.of(
                         "diaSemana", Map.of("type", "string",
-                                "description", "SEGUNDA, TERCA, QUARTA, QUINTA ou SEXTA (proibido SABADO e DOMINGO)"),
+                                "description", "SEGUNDA a SEXTA"),
                         "horario", Map.of("type", "string",
-                                "description", "Horário em hora cheia HH:00 entre 08:00 e 19:00, ex.: 10:00"),
+                                "description", "HH:00"),
                         "dataInicio", Map.of("type", "string",
-                                "description", "AAAA-MM-DD; a primeira aula é a primeira ocorrência do dia da semana a partir desta data"),
+                                "description", "AAAA-MM-DD"),
                         "dataFim", Map.of("type", "string",
-                                "description", "AAAA-MM-DD (inclusive); no máximo 6 meses após dataInicio"),
+                                "description", "AAAA-MM-DD, inclusive"),
                         "professorId", Map.of("type", "integer"),
                         "salaId", Map.of("type", "integer"),
                         "especialidadeId", Map.of("type", "integer"),

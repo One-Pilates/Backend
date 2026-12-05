@@ -107,7 +107,7 @@ class AgentServiceTest {
         ArgumentCaptor<List<Map<String, Object>>> msgs = ArgumentCaptor.forClass(List.class);
         verify(groq).chatComTools(msgs.capture(), any(), anyDouble(), anyInt());
         assertThat(msgs.getValue()).hasSize(3);
-        assertThat((String) msgs.getValue().get(0).get("content")).contains("Usuário atual: Admin");
+        assertThat((String) msgs.getValue().get(0).get("content")).contains("Usuário: Admin");
         assertThat((String) msgs.getValue().get(2).get("content")).isEqualTo("PEDIDO ORIGINAL: oi");
     }
 

@@ -164,7 +164,7 @@ class IAFluxoTest {
     // ------------------------------------------------------------------ IAProcessador
 
     private IAProcessador processador(GroqClient groq, AgentService agente, ConversaService conversaService) {
-        return new IAProcessador(realizacoes, acoes, funcionarios, conversaService, groq, agente);
+        return new IAProcessador(realizacoes, acoes, funcionarios, conversaService, agente);
     }
 
     @Test
@@ -183,7 +183,7 @@ class IAFluxoTest {
     }
 
     @Test
-    void processadorMelhoraOPedidoNovoEConclui() {
+    void processadorMandaOPedidoNovoDiretoAoAgenteEConclui() {
         GroqClient groq = mock(GroqClient.class);
         AgentService agente = mock(AgentService.class);
         ConversaService conversaService = mock(ConversaService.class);
@@ -193,16 +193,16 @@ class IAFluxoTest {
         when(funcionarios.findById(7L)).thenReturn(Optional.of(secretaria(7)));
         when(conversaService.historico(1L)).thenReturn(List.of());
         when(acoes.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(groq.chat(any(), anyDouble(), anyInt())).thenReturn("Marcar aula para a Ana");
         when(agente.executar(any(), any(), any(), any(), any())).thenReturn("Aula marcada");
 
         p.consumir(new IAMensagemFila(3L));
 
         assertThat(r.getStatus()).isEqualTo(StatusRealizacao.CONCLUIDO);
-        assertThat(r.getPromptMelhorado()).isEqualTo("Marcar aula para a Ana");
+        assertThat(r.getPromptMelhorado()).isEqualTo("marca aula ana");
+        verifyNoInteractions(groq);
         assertThat(r.getResposta()).isEqualTo("Aula marcada");
         ArgumentCaptor<ContextoUsuario> ctx = ArgumentCaptor.forClass(ContextoUsuario.class);
-        verify(agente).executar(ctx.capture(), eq("marca aula ana"), eq("Marcar aula para a Ana"), any(), any());
+        verify(agente).executar(ctx.capture(), eq("marca aula ana"), eq("marca aula ana"), any(), any());
         assertThat(ctx.getValue().role()).isEqualTo(Role.SECRETARIA);
         verify(conversaService).renovar(1L);
     }
@@ -241,13 +241,14 @@ class IAFluxoTest {
         p.consumir(new IAMensagemFila(5L));
         assertThat(semUsuario.getStatus()).isEqualTo(StatusRealizacao.ERRO);
 
+        AgentService agenteFora = mock(AgentService.class);
+        IAProcessador comGroqFora = processador(groq, agenteFora, conversaService);
         IARealizacao groqFora = realizacao(6, 7, 1, "x");
         when(realizacoes.findById(6L)).thenReturn(Optional.of(groqFora));
         when(funcionarios.findById(7L)).thenReturn(Optional.of(secretaria(7)));
         when(conversaService.historico(1L)).thenReturn(List.of());
-        when(acoes.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(groq.chat(any(), anyDouble(), anyInt())).thenThrow(new RuntimeException("Groq fora"));
-        p.consumir(new IAMensagemFila(6L));
+        when(agenteFora.executar(any(), any(), any(), any(), any())).thenThrow(new RuntimeException("Groq fora"));
+        comGroqFora.consumir(new IAMensagemFila(6L));
         assertThat(groqFora.getStatus()).isEqualTo(StatusRealizacao.ERRO);
         assertThat(groqFora.getErro()).contains("Tente novamente");
     }

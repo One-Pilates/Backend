@@ -34,9 +34,7 @@ public class BuscarEvidenciasTool implements FerramentaIA {
 
     @Override
     public String descricao() {
-        return "Busca até 5 estudos científicos (PubMed) da base de evidências do estúdio sobre o diagnóstico de um aluno "
-                + "ou sobre um tema clínico, com resumo e sugestões de exercícios. Use quando o professor pedir estudos, "
-                + "artigos, evidências ou exercícios para uma condição. Cite só os títulos e links devolvidos.";
+        return "Busca até 5 estudos (PubMed) da base do estúdio sobre o diagnóstico de um aluno ou um tema clínico, com resumo e sugestões de exercícios. Cite só os títulos e links devolvidos.";
     }
 
     @Override
@@ -44,9 +42,9 @@ public class BuscarEvidenciasTool implements FerramentaIA {
         return Map.of(
                 "type", "object",
                 "properties", Map.of(
-                        "alunoId", Map.of("type", "integer", "description", "Id do aluno (use buscar_alunos). Opcional se houver tema"),
-                        "tema", Map.of("type", "string", "description", "Condição ou tema clínico em português, ex.: dor lombar crônica"),
-                        "complemento", Map.of("type", "string", "description", "Foco adicional, ex.: fortalecimento de core")));
+                        "alunoId", Map.of("type", "integer", "description", "opcional se houver tema"),
+                        "tema", Map.of("type", "string", "description", "ex.: dor lombar crônica"),
+                        "complemento", Map.of("type", "string", "description", "foco adicional")));
     }
 
     @Override

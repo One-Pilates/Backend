@@ -47,11 +47,7 @@ public class ExcluirAgendamentosTool implements FerramentaIA {
 
     @Override
     public String descricao() {
-        return "Exclui aulas FUTURAS agendadas, filtrando por agendamentoId, data (dataInicio e dataFim), professorId, "
-                + "salaId e/ou alunoId (os filtros se somam). Exige ao menos um filtro. Sem confirmado=true a ferramenta "
-                + "só mostra a prévia do que seria excluído. Use confirmado=true SOMENTE se o PEDIDO ORIGINAL do usuário "
-                + "contiver confirmação explícita (ex.: sim, confirmo, pode excluir). A exclusão envia e-mails de cancelamento "
-                + "a professores e alunos e não pode ser desfeita.";
+        return "Exclui aulas futuras pelos filtros (somados; ao menos um). Sem confirmado=true só devolve a prévia. A exclusão avisa professor e alunos e não pode ser desfeita.";
     }
 
     /** Mesma permissão do DELETE /api/agendamentos/{id}. */
@@ -65,7 +61,7 @@ public class ExcluirAgendamentosTool implements FerramentaIA {
                 "properties", Map.of(
                         "agendamentoId", Map.of("type", "integer"),
                         "dataInicio", Map.of("type", "string", "description", "AAAA-MM-DD"),
-                        "dataFim", Map.of("type", "string", "description", "AAAA-MM-DD; se for um dia só, igual à dataInicio"),
+                        "dataFim", Map.of("type", "string", "description", "AAAA-MM-DD"),
                         "professorId", Map.of("type", "integer"),
                         "salaId", Map.of("type", "integer"),
                         "alunoId", Map.of("type", "integer"),

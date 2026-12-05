@@ -30,10 +30,7 @@ public class AtualizarAulaTool implements FerramentaIA {
 
     @Override
     public String descricao() {
-        return "Atualiza uma aula agendada. Informe apenas os campos que devem mudar: horário, professor, "
-                + "sala, especialidade ou a lista completa de alunos. REGRAS DE NEGÓCIO: é proibido agendar ou mover "
-                + "aulas para sábado ou domingo (funcionamento apenas de segunda a sexta-feira, das 08:00 às 19:00). "
-                + "Só use quando o usuário pedir explicitamente e depois de confirmar os ids com as tools de consulta.";
+        return "Atualiza uma aula: informe só o que muda (horário, professor, sala, especialidade ou a lista completa de alunos).";
     }
 
     @Override
@@ -48,12 +45,12 @@ public class AtualizarAulaTool implements FerramentaIA {
                 "properties", Map.of(
                         "agendamentoId", Map.of("type", "integer"),
                         "dataHora", Map.of("type", "string",
-                                "description", "Novo horário AAAA-MM-DDTHH:00 (segunda a sexta, das 08:00 às 19:00)"),
+                                "description", "AAAA-MM-DDTHH:00"),
                         "professorId", Map.of("type", "integer"),
                         "salaId", Map.of("type", "integer"),
                         "especialidadeId", Map.of("type", "integer"),
                         "alunoIds", Map.of("type", "array", "items", Map.of("type", "integer"),
-                                "description", "Lista completa de ids dos alunos da aula (mínimo 1 aluno)")),
+                                "description", "lista completa")),
                 "required", List.of("agendamentoId"));
     }
 

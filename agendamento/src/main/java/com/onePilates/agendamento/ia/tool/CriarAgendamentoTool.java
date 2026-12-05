@@ -33,14 +33,7 @@ public class CriarAgendamentoTool implements FerramentaIA {
 
     @Override
     public String descricao() {
-        return "Marca (agenda) uma aula no calendário com professor, sala, especialidade, horário e alunos. "
-                + "REGRAS DE NEGÓCIO OBRIGATÓRIAS: aulas só podem ocorrer de segunda a sexta-feira (PROIBIDO sábado e domingo), "
-                + "em horas cheias das 08:00 às 19:00, nunca no passado e com no máximo 1 ano de antecedência. "
-                + "NÃO use para plano de aula, sugestão de exercícios ou montar o conteúdo de uma aula. "
-                + "Só use quando o usuário pedir explicitamente. Descubra antes todos os ids com as tools de consulta "
-                + "(buscar_alunos, listar_professores_e_salas, listar_especialidades). A sala e o professor devem atender "
-                + "a especialidade. Se o sistema recusar por conflito ou regra, informe o motivo e, se o usuário "
-                + "pediu 'uma sala disponível', tente outra sala compatível.";
+        return "Marca uma aula única. Só quando o usuário pedir; resolva os ids antes. Se recusar, informe o motivo; se pediram 'uma sala disponível', tente outra sala compatível.";
     }
 
     /** Mesma permissão do POST /api/agendamentos. */
@@ -53,7 +46,7 @@ public class CriarAgendamentoTool implements FerramentaIA {
                 "type", "object",
                 "properties", Map.of(
                         "dataHora", Map.of("type", "string",
-                                "description", "Horário AAAA-MM-DDTHH:00 (segunda a sexta, das 08:00 às 19:00)"),
+                                "description", "AAAA-MM-DDTHH:00"),
                         "professorId", Map.of("type", "integer"),
                         "salaId", Map.of("type", "integer"),
                         "especialidadeId", Map.of("type", "integer"),

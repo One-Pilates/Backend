@@ -38,13 +38,7 @@ public class CriarAgendamentosDiariosTool implements FerramentaIA {
 
     @Override
     public String descricao() {
-        return "Agenda a mesma aula TODOS OS DIAS ÚTEIS (segunda a sexta-feira, ex.: 'todo dia às 8h', 'de segunda a sexta às 18h') "
-                + "dentro de um período de NO MÁXIMO 6 meses, com professor, sala, especialidade e alunos. "
-                + "Sábados e domingos são automaticamente ignorados pois o estúdio não funciona aos finais de semana. "
-                + "Cada data é criada em separado: as que o sistema recusar não impedem as outras e voltam em 'falhas' com o motivo. "
-                + "Se o usuário pedir recorrência diária e NÃO informar até quando, pergunte o período (máximo 6 meses) antes de chamar; "
-                + "nunca assuma o período. Descubra antes todos os ids com as tools de consulta. Para um único dia da semana use "
-                + "criar_agendamentos_recorrentes; para uma aula única use criar_agendamento.";
+        return "Marca a mesma aula todo dia útil (segunda a sexta), por até 6 meses. Cada data é criada à parte; as recusadas voltam em 'falhas' com o motivo.";
     }
 
     /** Mesma permissão do POST /api/agendamentos. */
@@ -57,12 +51,12 @@ public class CriarAgendamentosDiariosTool implements FerramentaIA {
                 "type", "object",
                 "properties", Map.of(
                         "horario", Map.of("type", "string",
-                                "description", "Horário em hora cheia HH:00 entre 08:00 e 19:00, ex.: 08:00"),
-                        "dataInicio", Map.of("type", "string", "description", "AAAA-MM-DD; primeiro dia (inclusive)"),
+                                "description", "HH:00"),
+                        "dataInicio", Map.of("type", "string", "description", "AAAA-MM-DD"),
                         "dataFim", Map.of("type", "string",
-                                "description", "AAAA-MM-DD (inclusive); no máximo 6 meses após dataInicio"),
+                                "description", "AAAA-MM-DD, inclusive"),
                         "apenasDiasUteis", Map.of("type", "boolean",
-                                "description", "Sempre considerado true (o estúdio funciona apenas de segunda a sexta-feira)"),
+                                "description", "sempre true"),
                         "professorId", Map.of("type", "integer"),
                         "salaId", Map.of("type", "integer"),
                         "especialidadeId", Map.of("type", "integer"),

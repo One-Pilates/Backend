@@ -25,11 +25,7 @@ public class BuscarAlunosTool implements FerramentaIA {
 
     @Override
     public String descricao() {
-        return "Identifica um aluno pelo nome. O nome informado pode ser parcial (ex.: primeiro e último nome): "
-                + "cada palavra dita precisa aparecer no nome completo, sem diferenciar maiúsculas e acentos. "
-                + "Retorna o aluno só se houver exatamente um correspondente; se houver nenhum ou mais de um, "
-                + "retorna erro e nenhuma ação deve ser feita. Use listar=true apenas quando o usuário quiser "
-                + "ver uma lista de alunos.";
+        return "Identifica um aluno pelo nome (parcial vale). Só devolve se houver exatamente um; senão devolve erro e nada deve ser feito. listar=true para ver uma lista.";
     }
 
     @Override
@@ -37,8 +33,8 @@ public class BuscarAlunosTool implements FerramentaIA {
         return Map.of(
                 "type", "object",
                 "properties", Map.of(
-                        "nome", Map.of("type", "string", "description", "Nome como o usuário falou, ex.: Guilherme Lima"),
-                        "listar", Map.of("type", "boolean", "description", "true para listar todos os correspondentes")),
+                        "nome", Map.of("type", "string", "description", "nome como o usuário falou"),
+                        "listar", Map.of("type", "boolean", "description", "listar correspondentes")),
                 "required", List.of("nome"));
     }
 

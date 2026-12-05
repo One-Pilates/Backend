@@ -1,7 +1,6 @@
 package com.onePilates.agendamento.ia.service;
 
 import com.onePilates.agendamento.funcionario.repository.FuncionarioRepository;
-import com.onePilates.agendamento.ia.client.GroqClient;
 import com.onePilates.agendamento.ia.messaging.IAMensagemFila;
 import com.onePilates.agendamento.ia.model.IARealizacao;
 import com.onePilates.agendamento.ia.model.StatusRealizacao;
@@ -26,30 +25,21 @@ public class IAProcessador {
 
     private static final Logger log = LoggerFactory.getLogger(IAProcessador.class);
 
-    private static final String PROMPT_MELHORAR =
-            "Reescreva o pedido do usuário de forma clara e objetiva, sem mudar o sentido "
-                    + "e sem inventar informações. Mantenha o TIPO do pedido: plano de aula (conteúdo e exercícios) "
-                    + "não é agendamento (marcar data e horário); só use as palavras agendar, marcar ou criar aula "
-                    + "se o usuário as disse. Mantenha nomes e textos exatamente como escritos. "
-                    + "Responda somente com o texto reescrito.";
-
     private static final String ERRO_PADRAO = "Não foi possível processar o seu pedido agora. Tente novamente.";
 
     private final IARealizacaoRepository realizacaoRepository;
     private final IAAcaoRepository acaoRepository;
     private final FuncionarioRepository funcionarioRepository;
     private final ConversaService conversaService;
-    private final GroqClient groqClient;
     private final AgentService agentService;
 
     public IAProcessador(IARealizacaoRepository realizacaoRepository, IAAcaoRepository acaoRepository,
                          FuncionarioRepository funcionarioRepository, ConversaService conversaService,
-                         GroqClient groqClient, AgentService agentService) {
+                         AgentService agentService) {
         this.realizacaoRepository = realizacaoRepository;
         this.acaoRepository = acaoRepository;
         this.funcionarioRepository = funcionarioRepository;
         this.conversaService = conversaService;
-        this.groqClient = groqClient;
         this.agentService = agentService;
     }
 
@@ -91,20 +81,9 @@ public class IAProcessador {
         ProgressoAgente progresso = new ProgressoRealizacao(realizacao.getId(), acaoRepository);
         List<Map<String, Object>> historico = conversaService.historico(realizacao.getConversaId());
 
-        String promptMelhorado;
-        if (historico.isEmpty()) {
-            Long acao = progresso.iniciar("Entendendo o seu pedido");
-            try {
-                promptMelhorado = melhorarPrompt(realizacao.getMensagem());
-                progresso.finalizar(acao, true);
-            } catch (RuntimeException e) {
-                progresso.finalizar(acao, false);
-                throw e;
-            }
-        } else {
-            // continuação ("sim", "confirmo", "e amanhã?"): reescrever sem contexto distorceria a mensagem
-            promptMelhorado = realizacao.getMensagem();
-        }
+        // Sem a etapa de reescrever o pedido: ela custava uma chamada extra à Groq (~500 tokens) em cada
+        // conversa nova e estourava o limite por minuto do plano gratuito. O agente recebe o texto do usuário.
+        String promptMelhorado = realizacao.getMensagem();
         realizacao.setPromptMelhorado(promptMelhorado);
         realizacaoRepository.save(realizacao);
 
@@ -120,12 +99,5 @@ public class IAProcessador {
         realizacao.concluir(resposta);
         realizacaoRepository.save(realizacao);
         conversaService.renovar(realizacao.getConversaId());
-    }
-
-    private String melhorarPrompt(String mensagem) {
-        return groqClient.chat(List.of(
-                Map.of("role", "system", "content", PROMPT_MELHORAR),
-                Map.of("role", "user", "content", mensagem)
-        ), 0.2, 400);
     }
 }
