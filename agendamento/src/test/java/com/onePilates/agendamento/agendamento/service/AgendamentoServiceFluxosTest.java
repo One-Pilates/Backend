@@ -324,6 +324,7 @@ class AgendamentoServiceFluxosTest {
         vAna.setObservacao("Dor no ombro hoje");
         ana.setObservacao("Hérnia");
         ana.setAlunoComLimitacoesFisicas(true);
+        ana.setFoto("alunos/1/foto-abc.png");
         AgendamentoAluno vBia = Fixtures.vincular(a, bia);
         vBia.setObservacao("   ");
         bia.setObservacao("Joelho");
@@ -338,6 +339,8 @@ class AgendamentoServiceFluxosTest {
         assertEquals("Joelho", porId.get(2L).getObservacao());
         assertFalse(porId.get(2L).getAlunoComLimitacoesFisicas());
         assertNull(porId.get(3L).getObservacao());
+        assertEquals("alunos/1/foto-abc.png", porId.get(1L).getFoto());
+        assertNull(porId.get(2L).getFoto());
     }
 
     // ---------- validação dupla (double-check) ----------

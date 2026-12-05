@@ -860,6 +860,7 @@ public class AgendamentoService {
                             : false
                     );
                     alunoDTO.setStatus(aa.getAluno().getStatus());
+                    alunoDTO.setFoto(aa.getAluno().getFoto());
                     // Status de presença pode ser adicionado ao DTO se necessário
                     return alunoDTO;
                 })

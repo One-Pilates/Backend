@@ -6,6 +6,8 @@ public class AlunoAgendamentoResponseDTO {
     private String observacao;
     private Boolean status;
     private Boolean alunoComLimitacoesFisicas;
+    /** Caminho da foto de perfil do aluno, ou null; o app monta a URL de /api/imagens. */
+    private String foto;
 
     public AlunoAgendamentoResponseDTO() {
     }
@@ -55,5 +57,13 @@ public class AlunoAgendamentoResponseDTO {
 
     public void setAlunoComLimitacoesFisicas(Boolean alunoComLimitacoesFisicas) {
         this.alunoComLimitacoesFisicas = alunoComLimitacoesFisicas;
+    }
+
+    public String getFoto() {
+        return foto;
+    }
+
+    public void setFoto(String foto) {
+        this.foto = foto;
     }
 }
