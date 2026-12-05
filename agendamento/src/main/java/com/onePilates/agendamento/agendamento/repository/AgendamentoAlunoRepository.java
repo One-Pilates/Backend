@@ -31,6 +31,15 @@ public interface AgendamentoAlunoRepository extends JpaRepository<AgendamentoAlu
     /** Aula de um aluno específico; usado pelo portal para garantir que ele só acesse as próprias aulas. */
     Optional<AgendamentoAluno> findByAlunoIdAndAgendamentoId(Long alunoId, Long agendamentoId);
 
+    /**
+     * Créditos já consumidos pelo aluno, por especialidade: [especialidadeId, total debitado, debitado em aulas
+     * que já aconteceram]. Só conta vínculos com crédito debitado (aula devolvida não entra).
+     */
+    @Query("select ag.especialidade.id, count(aa), sum(case when ag.dataHora < :agora then 1 else 0 end) "
+            + "from AgendamentoAluno aa join aa.agendamento ag "
+            + "where aa.aluno.id = :alunoId and aa.creditoDebitado = true group by ag.especialidade.id")
+    List<Object[]> contarCreditosDebitados(@Param("alunoId") Long alunoId, @Param("agora") LocalDateTime agora);
+
     /** Aulas do aluno no período, da mais antiga para a mais recente. */
     @Query("select aa from AgendamentoAluno aa join fetch aa.agendamento ag "
             + "where aa.aluno.id = :alunoId and ag.dataHora between :inicio and :fim order by ag.dataHora")
