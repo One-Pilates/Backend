@@ -425,4 +425,49 @@ class NotificacaoServiceTest {
         service.professorSubstituido(vazia, "Camila");
         verify(repo, times(3)).save(any(Notificacao.class));
     }
+
+    @Test
+    void solicitacaoDeAulaAvisaGestaoEDepoisOAluno() {
+        when(funcionarios.findByRoleIn(any())).thenReturn(List.of(funcionario(20L, Role.SECRETARIA, true),
+                funcionario(21L, Role.ADMINISTRADOR, false)));
+        com.onePilates.agendamento.model.SolicitacaoAgendamento s = new com.onePilates.agendamento.model.SolicitacaoAgendamento(
+                ana, Fixtures.especialidade(1L, "Pilates"), camila, LocalDateTime.of(2026, 12, 8, 9, 0), null,
+                LocalDateTime.of(2026, 12, 5, 12, 0));
+        com.onePilates.agendamento.model.SolicitacaoAgendamento semProfessor = new com.onePilates.agendamento.model.SolicitacaoAgendamento(
+                ana, Fixtures.especialidade(1L, "Pilates"), null, LocalDateTime.of(2026, 12, 8, 9, 0), null,
+                LocalDateTime.of(2026, 12, 5, 12, 0));
+
+        service.solicitacaoRecebida(s);
+        service.solicitacaoRecebida(semProfessor);
+        s.encerrar(com.onePilates.agendamento.model.enums.StatusSolicitacaoAgendamento.RECUSADA, "Marina", "Agenda cheia",
+                LocalDateTime.of(2026, 12, 5, 13, 0));
+        service.solicitacaoRecusada(s);
+        service.solicitacaoRecusada(semProfessor);
+        service.solicitacaoExpirada(s);
+
+        List<Notificacao> n = salvas(5);
+        assertEquals(TipoNotificacao.SOLICITACAO_AGENDAMENTO, n.get(0).getTipo());
+        assertEquals(20L, n.get(0).getDestinatarioId());
+        assertEquals("Ana pediu uma aula de Pilates em 08/12 às 09:00 com Camila. Confirme ou recuse na agenda.",
+                n.get(0).getMensagem());
+        assertEquals("Ana pediu uma aula de Pilates em 08/12 às 09:00. Confirme ou recuse na agenda.", n.get(1).getMensagem());
+        assertEquals(TipoNotificacao.SOLICITACAO_RECUSADA, n.get(2).getTipo());
+        assertEquals(TipoDestinatario.ALUNO, n.get(2).getDestinatarioTipo());
+        assertTrue(n.get(2).getMensagem().contains("Motivo: Agenda cheia. Nenhum crédito foi usado."));
+        assertTrue(n.get(3).getMensagem().endsWith("não pôde ser confirmado. Nenhum crédito foi usado."));
+        assertTrue(n.get(4).getMensagem().contains("não foi confirmado a tempo"));
+    }
+
+    @Test
+    void aulaPorSolicitacaoAvisaProfessorEConfirmaAoAluno() {
+        service.aulaAgendadaPorSolicitacao(aula);
+        List<Notificacao> n = salvas(3);
+        assertTrue(n.stream().anyMatch(x -> x.getTipo() == TipoNotificacao.AULA_AGENDADA
+                && x.getMensagem().equals("Pilates em 08/12 às 09:00 (Sala 1), pedida pelo aluno.")));
+        assertEquals(2, n.stream().filter(x -> x.getTipo() == TipoNotificacao.SOLICITACAO_CONFIRMADA).count());
+
+        Agendamento semProfessor = Fixtures.aula(11L, LocalDateTime.of(2026, 12, 8, 9, 0), null, null, null);
+        service.aulaAgendadaPorSolicitacao(semProfessor);
+        verify(repo, times(3)).save(any());
+    }
 }

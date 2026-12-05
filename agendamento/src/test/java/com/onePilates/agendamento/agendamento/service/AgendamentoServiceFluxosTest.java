@@ -596,6 +596,22 @@ class AgendamentoServiceFluxosTest {
         assertEquals(Set.of(1L), ids);
     }
 
+    @Test
+    void criarSolicitado_avisaComoSolicitacaoConfirmada() {
+        when(agendamentoValidator.validarCriacaoListandoErros(any())).thenReturn(List.of());
+        when(professorRepository.findById(5L)).thenReturn(Optional.of(mariana));
+        when(salaRepository.findById(7L)).thenReturn(Optional.of(sala1));
+        when(especialidadeRepository.findById(10L)).thenReturn(Optional.of(pilates));
+        when(alunoRepository.findAllById(any())).thenReturn(List.of(ana));
+        salvarDevolvendoOMesmo();
+
+        Agendamento criado = service.criarAgendamentoSolicitado(dto(1L));
+
+        verify(notificacaoService).aulaAgendadaPorSolicitacao(criado);
+        verify(notificacaoService, never()).aulaAgendada(any());
+        verify(pacoteService).debitar(any());
+    }
+
     // ---------- aula com alerta de ausência do professor ----------
 
     private com.onePilates.agendamento.model.ConflitoAusencia alerta(Agendamento a) {

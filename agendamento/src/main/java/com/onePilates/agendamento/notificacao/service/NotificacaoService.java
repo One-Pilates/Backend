@@ -13,6 +13,7 @@ import com.onePilates.agendamento.model.Ausencia;
 import com.onePilates.agendamento.model.DispositivoPush;
 import com.onePilates.agendamento.model.Funcionario;
 import com.onePilates.agendamento.model.Notificacao;
+import com.onePilates.agendamento.model.SolicitacaoAgendamento;
 import com.onePilates.agendamento.model.enums.Role;
 import com.onePilates.agendamento.model.enums.TipoDestinatario;
 import com.onePilates.agendamento.model.enums.TipoNotificacao;
@@ -89,6 +90,46 @@ public class NotificacaoService {
             criar(TipoDestinatario.ALUNO, aluno.getId(), TipoNotificacao.AULA_AGENDADA,
                     "Aula agendada", quando + comProfessor(aula) + ".", aula.getId());
         }
+    }
+
+    /** Aula criada ao confirmar o pedido do aluno: o professor recebe a aula e o aluno, a confirmação do pedido. */
+    public void aulaAgendadaPorSolicitacao(Agendamento aula) {
+        String quando = descreverAula(aula);
+        if (aula.getProfessor() != null) {
+            criar(TipoDestinatario.FUNCIONARIO, aula.getProfessor().getId(), TipoNotificacao.AULA_AGENDADA,
+                    "Nova aula na sua agenda", quando + ", pedida pelo aluno.", aula.getId());
+        }
+        for (Aluno aluno : alunosDa(aula)) {
+            criar(TipoDestinatario.ALUNO, aluno.getId(), TipoNotificacao.SOLICITACAO_CONFIRMADA,
+                    "Solicitação confirmada", "Sua aula de " + quando + comProfessor(aula) + " está marcada. "
+                            + REGRA_24H, aula.getId());
+        }
+    }
+
+    /** Aluno pediu uma aula fora de turma com vaga: a gestão confirma ou recusa. */
+    public void solicitacaoRecebida(SolicitacaoAgendamento s) {
+        paraGestao(TipoNotificacao.SOLICITACAO_AGENDAMENTO, "Solicitação de aula",
+                s.getAlunoNome() + " pediu uma aula de " + s.getEspecialidadeNome() + " em "
+                        + s.getDataHora().format(DATA_HORA)
+                        + (s.getProfessorNome() == null ? "" : " com " + s.getProfessorNome())
+                        + ". Confirme ou recuse na agenda.",
+                null);
+    }
+
+    public void solicitacaoRecusada(SolicitacaoAgendamento s) {
+        String motivo = s.getResposta() == null ? ""
+                : " Motivo: " + s.getResposta() + (s.getResposta().matches(".*[.!?]$") ? "" : ".");
+        criar(TipoDestinatario.ALUNO, s.getAlunoId(), TipoNotificacao.SOLICITACAO_RECUSADA, "Solicitação recusada",
+                "Seu pedido de aula de " + s.getEspecialidadeNome() + " em " + s.getDataHora().format(DATA_HORA)
+                        + " não pôde ser confirmado." + motivo + " Nenhum crédito foi usado.",
+                null);
+    }
+
+    public void solicitacaoExpirada(SolicitacaoAgendamento s) {
+        criar(TipoDestinatario.ALUNO, s.getAlunoId(), TipoNotificacao.SOLICITACAO_RECUSADA, "Solicitação não confirmada",
+                "Seu pedido de aula de " + s.getEspecialidadeNome() + " em " + s.getDataHora().format(DATA_HORA)
+                        + " não foi confirmado a tempo. Nenhum crédito foi usado; você pode pedir outro horário.",
+                null);
     }
 
     /** Alunos incluídos numa aula que já existia recebem "aula agendada"; os retirados, "aula cancelada". */

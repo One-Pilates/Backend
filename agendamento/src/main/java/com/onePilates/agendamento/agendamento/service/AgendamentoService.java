@@ -90,6 +90,19 @@ public class AgendamentoService {
      */
     @Transactional
     public Agendamento criarAgendamento(AgendamentoDTO dto) {
+        return criarAgendamento(dto, false);
+    }
+
+    /**
+     * Aula criada ao confirmar o pedido de um aluno: mesmas regras, e o aluno recebe "solicitação confirmada"
+     * em vez de "aula agendada".
+     */
+    @Transactional
+    public Agendamento criarAgendamentoSolicitado(AgendamentoDTO dto) {
+        return criarAgendamento(dto, true);
+    }
+
+    private Agendamento criarAgendamento(AgendamentoDTO dto, boolean solicitadoPeloAluno) {
         if (dto.getDataHora() != null) {
             dto.setDataHora(normalizarDataHora(dto.getDataHora()));
         }
@@ -114,7 +127,11 @@ public class AgendamentoService {
                     .orElseThrow(() -> new EntidadeNaoEncontradaException("Erro ao recarregar agendamento"));
 
             registrarAlunosNaAula(agendamento, agendamento.getAgendamentoAlunos());
-            notificacaoService.aulaAgendada(agendamento);
+            if (solicitadoPeloAluno) {
+                notificacaoService.aulaAgendadaPorSolicitacao(agendamento);
+            } else {
+                notificacaoService.aulaAgendada(agendamento);
+            }
 
             Professor professor = agendamento.getProfessor();
             if (Boolean.TRUE.equals(professor.getNotificacaoAtiva())) {
