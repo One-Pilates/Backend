@@ -3,6 +3,8 @@ package com.onePilates.agendamento.dashboard.controller;
 import com.onePilates.agendamento.auth.security.JwtUtil;
 import com.onePilates.agendamento.auth.security.UsuarioLogado;
 import com.onePilates.agendamento.config.TestSecurityConfig;
+import com.onePilates.agendamento.dashboard.dto.DashboardEtlDTO;
+import com.onePilates.agendamento.dashboard.service.DashboardEtlService;
 import com.onePilates.agendamento.dashboard.service.DashboardService;
 import com.onePilates.agendamento.funcionario.repository.FuncionarioRepository;
 import com.onePilates.agendamento.model.Professor;
@@ -32,6 +34,8 @@ class DashboardControllerTest {
     private MockMvc mockMvc;
     @MockBean
     private DashboardService dashboardService;
+    @MockBean
+    private DashboardEtlService dashboardEtlService;
     @MockBean
     private JwtUtil jwtUtil;
     @MockBean
@@ -71,5 +75,23 @@ class DashboardControllerTest {
         logado("adm@one.com", 1L, Role.ADMINISTRADOR);
         mockMvc.perform(get("/api/dashboard/aluno/10?de=2026-11-01&ate=2026-11-30")).andExpect(status().isOk());
         verify(dashboardService).aluno(eq(10L), eq(java.time.LocalDate.of(2026, 11, 1)), eq(java.time.LocalDate.of(2026, 11, 30)), any());
+    }
+
+    @Test
+    @WithMockUser(username = "prof@one.com", authorities = "PROFESSOR")
+    void professorVeBaseDeEvidencias() throws Exception {
+        when(dashboardEtlService.dashboard()).thenReturn(new DashboardEtlDTO(
+                new DashboardEtlDTO.Kpis(10, 20, 95.0, 80.0, null, "snap.zip", 1L),
+                java.util.List.of(new DashboardEtlDTO.Grupo("forca", "Força", 7)), java.util.List.of()));
+        mockMvc.perform(get("/api/dashboard/etl"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.kpis.estudos").value(10))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.grupos[0].rotulo").value("Força"));
+    }
+
+    @Test
+    @WithMockUser(username = "aluno@one.com", authorities = "ALUNO")
+    void alunoNaoVeBaseDeEvidencias() throws Exception {
+        mockMvc.perform(get("/api/dashboard/etl")).andExpect(status().isForbidden());
     }
 }

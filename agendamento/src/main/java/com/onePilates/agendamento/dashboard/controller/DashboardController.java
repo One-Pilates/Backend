@@ -4,6 +4,8 @@ import com.onePilates.agendamento.aluno.portal.dto.DashboardAlunoDTO;
 import com.onePilates.agendamento.auth.security.UsuarioLogado;
 import com.onePilates.agendamento.dashboard.dto.ResponsDashSecretariaAdmDTO;
 import com.onePilates.agendamento.dashboard.dto.RespostaDashProfessoraDTO;
+import com.onePilates.agendamento.dashboard.dto.DashboardEtlDTO;
+import com.onePilates.agendamento.dashboard.service.DashboardEtlService;
 import com.onePilates.agendamento.dashboard.service.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -24,10 +26,20 @@ public class DashboardController {
 
     private final DashboardService dashboardService;
     private final UsuarioLogado usuarioLogado;
+    private final DashboardEtlService dashboardEtlService;
 
-    public DashboardController(DashboardService dashboardService, UsuarioLogado usuarioLogado) {
+    public DashboardController(DashboardService dashboardService, UsuarioLogado usuarioLogado,
+                               DashboardEtlService dashboardEtlService) {
         this.dashboardService = dashboardService;
         this.usuarioLogado = usuarioLogado;
+        this.dashboardEtlService = dashboardEtlService;
+    }
+
+    @GetMapping("/etl")
+    @PreAuthorize("hasAnyAuthority('ADMINISTRADOR', 'SECRETARIA', 'PROFESSOR')")
+    @Operation(summary = "Indicadores da base de evidências (ETL): estudos, resumos, randomizados e última carga")
+    public ResponseEntity<DashboardEtlDTO> etl() {
+        return ResponseEntity.ok(dashboardEtlService.dashboard());
     }
 
     @GetMapping("/geral")
