@@ -248,6 +248,8 @@ public class PortalAlunoService {
                 .map(e -> e.getKey().getDisplayName(TextStyle.FULL, PT_BR))
                 .orElse(null);
 
+        String horarioTop = horarioMaisFrequente(realizadas);
+
         List<PacoteResponseDTO> pacotes = pacoteService.listar(aluno.getId());
         int saldoTotal = pacotes.stream().mapToInt(PacoteResponseDTO::saldo).sum();
 
@@ -260,7 +262,20 @@ public class PortalAlunoService {
                 cancelamentos.size(),
                 cancelamentos.stream().filter(CancelamentoAula::isForaDoPrazo).count(),
                 agendamentoAlunoRepository.contarFuturas(aluno.getId(), agora),
-                especialidadeTop, diaTop, saldoTotal, pacotes, contagemEspecialidades, contagemDias, proxima);
+                especialidadeTop, diaTop, saldoTotal, pacotes, contagemEspecialidades, contagemDias, proxima,
+                horarioTop);
+    }
+
+    /** Hora cheia com mais aulas; no empate, a mais cedo. */
+    static String horarioMaisFrequente(List<AgendamentoAluno> aulas) {
+        Map<Integer, Long> porHora = aulas.stream()
+                .collect(Collectors.groupingBy(v -> v.getAgendamento().getDataHora().getHour(),
+                        java.util.TreeMap::new, Collectors.counting()));
+        return porHora.entrySet().stream()
+                .max(Map.Entry.<Integer, Long>comparingByValue()
+                        .thenComparing(Map.Entry.comparingByKey(Comparator.reverseOrder())))
+                .map(e -> String.format("%02d:00", e.getKey()))
+                .orElse(null);
     }
 
     // ----------------------------------------------------------- perfil/pacote

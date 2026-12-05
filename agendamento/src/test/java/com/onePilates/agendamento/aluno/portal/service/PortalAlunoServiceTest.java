@@ -419,6 +419,7 @@ class PortalAlunoServiceTest {
         assertEquals(1, dash.aulasAgendadas());
         assertEquals("Pilates", dash.especialidadeMaisFrequente());
         assertEquals("segunda-feira", dash.diaSemanaMaisFrequente());
+        assertEquals("09:00", dash.horarioMaisFrequente());
         assertEquals(4, dash.saldoTotal());
         assertEquals(2, dash.pacotes().size());
         assertEquals(2, dash.aulasPorEspecialidade().get(0).quantidade());
@@ -439,6 +440,7 @@ class PortalAlunoServiceTest {
         assertEquals(0, dash.aulasRealizadas());
         assertNull(dash.especialidadeMaisFrequente());
         assertNull(dash.diaSemanaMaisFrequente());
+        assertNull(dash.horarioMaisFrequente());
         assertNull(dash.proximaAula());
         assertEquals(0, dash.saldoTotal());
         assertEquals(AGORA.toLocalDate(), dash.ate());
