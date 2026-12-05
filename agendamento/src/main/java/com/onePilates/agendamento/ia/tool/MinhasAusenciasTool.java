@@ -117,7 +117,7 @@ public class MinhasAusenciasTool implements FerramentaIA {
         if (!ehMinha) {
             return Map.of("erro", "Ausência não encontrada entre as suas");
         }
-        ausenciaService.deletarAusencia(id.intValue());
+        ausenciaService.deletarAusencia(id.intValue(), true);
         return Map.of("sucesso", true, "ausenciaCancelada", id);
     }
 

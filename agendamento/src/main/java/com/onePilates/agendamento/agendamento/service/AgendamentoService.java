@@ -4,6 +4,9 @@ import com.onePilates.agendamento.agendamento.dto.AgendamentoDTO;
 import com.onePilates.agendamento.agendamento.dto.AgendamentoResponseDTO;
 import com.onePilates.agendamento.agendamento.observer.AgendamentoNotifier;
 import com.onePilates.agendamento.notificacao.service.NotificacaoService;
+import com.onePilates.agendamento.ausencia.conflito.RegistroConflitos;
+import com.onePilates.agendamento.ausencia.conflito.dto.ConflitoAusenciaDTO;
+import com.onePilates.agendamento.model.ConflitoAusencia;
 import com.onePilates.agendamento.agendamento.repository.AgendamentoAlunoRepository;
 import com.onePilates.agendamento.agendamento.repository.AgendamentoRepository;
 import com.onePilates.agendamento.agendamento.validator.AgendamentoValidator;
@@ -61,9 +64,11 @@ public class AgendamentoService {
     private final RabbitMQProducer rabbitMQ;
     private final PacoteAulaService pacoteService;
     private final NotificacaoService notificacaoService;
+    private final RegistroConflitos registroConflitos;
 
-    public AgendamentoService(AgendamentoRepository agendamentoRepository, ProfessorRepository professorRepository, SalaRepository salaRepository, EspecialidadeRepository especialidadeRepository, AlunoRepository alunoRepository, AgendamentoNotifier notifier, AgendamentoAlunoRepository agendamentoAlunoRepository, AgendamentoValidator agendamentoValidator, RabbitMQProducer rabbitMQ, PacoteAulaService pacoteService, NotificacaoService notificacaoService) {
+    public AgendamentoService(AgendamentoRepository agendamentoRepository, ProfessorRepository professorRepository, SalaRepository salaRepository, EspecialidadeRepository especialidadeRepository, AlunoRepository alunoRepository, AgendamentoNotifier notifier, AgendamentoAlunoRepository agendamentoAlunoRepository, AgendamentoValidator agendamentoValidator, RabbitMQProducer rabbitMQ, PacoteAulaService pacoteService, NotificacaoService notificacaoService, RegistroConflitos registroConflitos) {
         this.notificacaoService = notificacaoService;
+        this.registroConflitos = registroConflitos;
         this.pacoteService = pacoteService;
         this.agendamentoRepository = agendamentoRepository;
         this.professorRepository = professorRepository;
@@ -383,6 +388,8 @@ public class AgendamentoService {
         
         try {
             Agendamento agendamento = buscarPorId(agendamentoId);
+            // Aula com alerta de ausência: a edição resolve o alerta e o professor ausente não é mais avisado
+            Optional<ConflitoAusencia> conflito = registroConflitos.pendente(agendamentoId);
             
             // Guardar professor antigo para detectar troca
             Professor professorAntigo = agendamento.getProfessor();
@@ -490,8 +497,8 @@ public class AgendamentoService {
                 // Caso especial: troca de professor - notificar ambos
                 logger.debug("Troca de professor detectada. Notificando professor antigo e novo");
                 
-                // Notificar professor antigo sobre remoção
-                if (professorAntigo.getNotificacaoAtiva() != null && professorAntigo.getNotificacaoAtiva()) {
+                // Notificar professor antigo sobre remoção (o ausente já saiu da aula e não recebe mais avisos dela)
+                if (conflito.isEmpty() && professorAntigo.getNotificacaoAtiva() != null && professorAntigo.getNotificacaoAtiva()) {
                     logger.debug("Enviando notificação de remoção para professor: {}", professorAntigo.getNome());
                     AulaCanceladaEmailDTO aulaCanceladaEmailDTO = new AulaCanceladaEmailDTO();
                     aulaCanceladaEmailDTO.setNomeSala(agendamentoSalvo.getSala().getNome());
@@ -553,6 +560,8 @@ public class AgendamentoService {
                 }
             }
             
+            registroConflitos.aulaAtualizada(agendamentoSalvo, professorAntigo, professorFoiTrocado, conflito);
+
             AgendamentoResponseDTO response = toResponseDTO(agendamentoSalvo);
             response.setAvisos(avisosDePacote(agendamentoSalvo));
             logger.info("Agendamento atualizado com sucesso. ID: {}", agendamentoId);
@@ -574,6 +583,15 @@ public class AgendamentoService {
      */
     @Transactional
     public void excluirAgendamento(Long id) {
+        excluirAgendamento(id, null);
+    }
+
+    /**
+     * @param motivo vai para o histórico da aula; null é "excluída pela equipe". Se a aula tinha alerta de
+     *               ausência, o professor ausente não é avisado e os alunos ficam sabendo o motivo.
+     */
+    @Transactional
+    public void excluirAgendamento(Long id, String motivo) {
         logger.info("Tentativa de excluir agendamento ID: {}", id);
         
         try {
@@ -581,10 +599,11 @@ public class AgendamentoService {
                 throw new EntidadeNaoEncontradaException("Agendamento não encontrado");
             }
            Agendamento agendamento = agendamentoRepository.findById(id).orElseThrow();
+            Optional<ConflitoAusencia> conflito = registroConflitos.pendente(id);
             
-            // Notificar professor sobre cancelamento (se tiver notificação ativa)
+            // Notificar professor sobre cancelamento (se tiver notificação ativa e não for o professor ausente)
             Professor professor = agendamento.getProfessor();
-            if (professor.getNotificacaoAtiva() != null && professor.getNotificacaoAtiva()) {
+            if (conflito.isEmpty() && professor.getNotificacaoAtiva() != null && professor.getNotificacaoAtiva()) {
                 logger.debug("Enviando notificação de cancelamento para professor: {}", professor.getNome());
 
                 AulaCanceladaEmailDTO aulaCanceladaEmailDTO = new AulaCanceladaEmailDTO();
@@ -607,7 +626,7 @@ public class AgendamentoService {
                 aulaDevolvida.put(vinculo.getAluno().getId(),
                         pacoteService.devolver(vinculo, MotivoMovimentoPacote.DEVOLUCAO_EQUIPE));
             }
-            notificacaoService.aulaCancelada(agendamento, aulaDevolvida);
+            notificacaoService.aulaCancelada(agendamento, aulaDevolvida, conflito.isPresent());
 
             for (Aluno aluno : agendamento.getAlunos()) {
                 System.out.println("Verificando notificação do aluno: " + aluno.getNome());
@@ -633,6 +652,7 @@ public class AgendamentoService {
             }
             
             agendamentoRepository.deleteById(id);
+            registroConflitos.aulaExcluida(agendamento, conflito, motivo);
             logger.info("Agendamento excluído com sucesso. ID: {}", id);
         } catch (BusinessException e) {
             logger.warn("Falha ao excluir agendamento ID {}: {}", id, e.getMessage());
@@ -829,6 +849,7 @@ public class AgendamentoService {
                 .collect(Collectors.toSet());
 
         dto.setAlunos(alunosDTO);
+        dto.setConflitoAusencia(registroConflitos.pendente(agendamento.getId()).map(ConflitoAusenciaDTO::de).orElse(null));
         return dto;
     }
 

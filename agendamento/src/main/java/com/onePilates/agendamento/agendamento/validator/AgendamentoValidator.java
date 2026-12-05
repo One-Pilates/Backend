@@ -4,6 +4,7 @@ import com.onePilates.agendamento.agendamento.dto.AgendamentoDTO;
 import com.onePilates.agendamento.agendamento.repository.AgendamentoRepository;
 import com.onePilates.agendamento.aluno.repository.AlunoRepository;
 import com.onePilates.agendamento.ausencia.repository.AusenciaRepository;
+import com.onePilates.agendamento.ausencia.service.AusenciaRegra;
 import com.onePilates.agendamento.especialidade.repository.EspecialidadeRepository;
 import com.onePilates.agendamento.exception.AlunoInativoException;
 import com.onePilates.agendamento.exception.BusinessException;
@@ -20,7 +21,6 @@ import com.onePilates.agendamento.model.Ausencia;
 import com.onePilates.agendamento.model.Especialidade;
 import com.onePilates.agendamento.model.Professor;
 import com.onePilates.agendamento.model.Sala;
-import com.onePilates.agendamento.model.enums.DiaSemana;
 import com.onePilates.agendamento.professor.repository.ProfessorRepository;
 import com.onePilates.agendamento.sala.repository.SalaRepository;
 import org.slf4j.Logger;
@@ -32,7 +32,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 @Component
 public class AgendamentoValidator {
@@ -249,30 +248,7 @@ public class AgendamentoValidator {
     private void validarAusenciaProfessor(Professor professor, LocalDateTime dataHora) {
         List<Ausencia> ausencias = ausenciaRepository.findByProfessorId(professor.getId());
 
-        boolean professorAusente = ausencias.stream()
-            .anyMatch(ausencia -> {
-                LocalDateTime inicio = ausencia.getDataInicio();
-                LocalDateTime fim = ausencia.getDataFim();
-
-                // Verificar se dataHora está dentro do período de ausência
-                if (inicio != null && fim != null) {
-                    return (dataHora.isEqual(inicio) || dataHora.isAfter(inicio)) 
-                        && (dataHora.isEqual(fim) || dataHora.isBefore(fim));
-                }
-
-                // Se não há data específica, verificar dia da semana
-                if (ausencia.getDiaSemanaInicio() != null && ausencia.getDiaSemanaFim() != null) {
-                    DayOfWeek diaAgendamento = dataHora.getDayOfWeek();
-                    DiaSemana diaSemanaAgendamento = mapearDayOfWeekParaDiaSemana(diaAgendamento);
-                    return estaNoIntervaloDiasSemana(
-                        diaSemanaAgendamento,
-                        ausencia.getDiaSemanaInicio(),
-                        ausencia.getDiaSemanaFim()
-                    );
-                }
-
-                return false;
-            });
+        boolean professorAusente = ausencias.stream().anyMatch(ausencia -> AusenciaRegra.cobre(ausencia, dataHora));
 
         if (professorAusente) {
             logger.warn("Tentativa de agendar com professor {} que está ausente no horário {}", professor.getNome(), dataHora);
@@ -353,42 +329,6 @@ public class AgendamentoValidator {
             throw new EspecialidadeIncompativelException(mensagem);
         }
     }
-
-    private DiaSemana mapearDayOfWeekParaDiaSemana(DayOfWeek dayOfWeek) {
-        return switch (dayOfWeek) {
-            case MONDAY -> DiaSemana.SEGUNDA;
-            case TUESDAY -> DiaSemana.TERCA;
-            case WEDNESDAY -> DiaSemana.QUARTA;
-            case THURSDAY -> DiaSemana.QUINTA;
-            case FRIDAY -> DiaSemana.SEXTA;
-            case SATURDAY -> DiaSemana.SABADO;
-            case SUNDAY -> DiaSemana.DOMINGO;
-        };
-    }
-
-    private boolean estaNoIntervaloDiasSemana(DiaSemana dia, DiaSemana inicio, DiaSemana fim) {
-        Map<DiaSemana, Integer> ordem = Map.of(
-            DiaSemana.SEGUNDA, 1,
-            DiaSemana.TERCA, 2,
-            DiaSemana.QUARTA, 3,
-            DiaSemana.QUINTA, 4,
-            DiaSemana.SEXTA, 5,
-            DiaSemana.SABADO, 6,
-            DiaSemana.DOMINGO, 7
-        );
-
-        int diaNum = ordem.get(dia);
-        int inicioNum = ordem.get(inicio);
-        int fimNum = ordem.get(fim);
-
-        if (inicioNum <= fimNum) {
-            return diaNum >= inicioNum && diaNum <= fimNum;
-        } else {
-            // Intervalo que cruza o fim de semana (ex: SEXTA a SEGUNDA)
-            return diaNum >= inicioNum || diaNum <= fimNum;
-        }
-    }
-
 
     public List<String> validarCriacao(AgendamentoDTO dto) {
 

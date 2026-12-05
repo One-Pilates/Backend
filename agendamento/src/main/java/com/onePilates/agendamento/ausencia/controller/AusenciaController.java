@@ -44,14 +44,15 @@ public class AusenciaController {
 
     @PatchMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ADMINISTRADOR', 'SECRETARIA', 'PROFESSOR')")
-    public ResponseEntity<AusenciaResponseDTO> atualizarAusenciaParcial(@PathVariable Integer id, @RequestBody AusenciaDTO dto) {
-        return ResponseEntity.ok(ausenciaService.atualizarAusencia(id, dto));
+    public ResponseEntity<AusenciaResponseDTO> atualizarAusenciaParcial(@PathVariable Integer id, @RequestBody AusenciaDTO dto,
+                                                                        Authentication auth) {
+        return ResponseEntity.ok(ausenciaService.atualizarAusencia(id, dto, UsuarioLogado.temPerfil(auth, Role.PROFESSOR)));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ADMINISTRADOR', 'SECRETARIA', 'PROFESSOR')")
-    public ResponseEntity<Map<String, String>> deletar(@PathVariable Integer id) {
-        ausenciaService.deletarAusencia(id);
+    public ResponseEntity<Map<String, String>> deletar(@PathVariable Integer id, Authentication auth) {
+        ausenciaService.deletarAusencia(id, UsuarioLogado.temPerfil(auth, Role.PROFESSOR));
 
         Map<String, String> resposta = new HashMap<>();
         resposta.put("mensagem", "Ausência apagada com sucesso.");

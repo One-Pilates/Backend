@@ -36,6 +36,8 @@ class AusenciaServiceTest {
     @Mock
 
     private com.onePilates.agendamento.notificacao.service.NotificacaoService notificacaoService;
+    @Mock
+    private com.onePilates.agendamento.ausencia.conflito.ConflitoAusenciaService conflitoService;
 
 
     @InjectMocks
@@ -185,5 +187,33 @@ class AusenciaServiceTest {
 
         verify(ausenciaRepository, never()).delete(any());
     }
-}
 
+    @Test
+    void registrarDetectaAsAulasEmConflito() {
+        when(professorRepository.findById(1L)).thenReturn(Optional.of(professor));
+        when(ausenciaRepository.save(any(Ausencia.class))).thenReturn(ausencia);
+
+        ausenciaService.registrarAusencia(dto, true);
+
+        verify(conflitoService).detectar(ausencia);
+    }
+
+    @Test
+    void professorNaoDesfazAusenciaComAulasPendentesMasAGestaoSim() {
+        when(ausenciaRepository.findById(1)).thenReturn(Optional.of(ausencia));
+        when(ausenciaRepository.save(any(Ausencia.class))).thenReturn(ausencia);
+        when(conflitoService.temPendentes(1)).thenReturn(true);
+
+        assertThrows(com.onePilates.agendamento.exception.OperacaoInvalidaException.class,
+                () -> ausenciaService.deletarAusencia(1, true));
+        assertThrows(com.onePilates.agendamento.exception.OperacaoInvalidaException.class,
+                () -> ausenciaService.atualizarAusencia(1, new AusenciaDTO(), true));
+        verify(ausenciaRepository, never()).delete(any());
+
+        ausenciaService.atualizarAusencia(1, new AusenciaDTO(), false);
+        verify(conflitoService).ausenciaAlterada(ausencia);
+        ausenciaService.deletarAusencia(1, false);
+        verify(conflitoService).ausenciaRemovida(1);
+        verify(ausenciaRepository).delete(ausencia);
+    }
+}

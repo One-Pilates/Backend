@@ -353,4 +353,76 @@ class NotificacaoServiceTest {
         verify(dispositivos, times(1)).delete(any());
         assertNull(new DispositivoPush().getId());
     }
+
+    // ------------------------------------------------------------- ausência com aulas marcadas
+
+    private com.onePilates.agendamento.model.ConflitoAusencia conflito(long aulaId, LocalDateTime quando) {
+        Agendamento a = Fixtures.aula(aulaId, quando, Fixtures.especialidade(1L, "Pilates"), camila, Fixtures.sala(3L, "Sala 1"));
+        return new com.onePilates.agendamento.model.ConflitoAusencia(a, null, quando.minusHours(48), quando.minusDays(5));
+    }
+
+    @Test
+    void aulaCanceladaPorAusenciaNaoAvisaOProfessorEExplicaAoAluno() {
+        service.aulaCancelada(aula, Map.of(1L, true), true);
+
+        List<Notificacao> n = salvas(2);
+        assertTrue(n.stream().allMatch(x -> x.getDestinatarioTipo() == TipoDestinatario.ALUNO));
+        Notificacao paraAna = n.stream().filter(x -> x.getDestinatarioId() == 1L).findFirst().orElseThrow();
+        assertEquals("A aula de Pilates em 08/12 às 09:00 (Sala 1) foi cancelada. O professor não poderá comparecer "
+                + "e não houve substituto. O crédito voltou para o seu pacote.", paraAna.getMensagem());
+    }
+
+    @Test
+    void conflitosDeAusenciaResumemAsAulasParaAGestao() {
+        when(funcionarios.findByRoleIn(NotificacaoService.GESTAO)).thenReturn(List.of(funcionario(20L, Role.SECRETARIA, true)));
+        List<com.onePilates.agendamento.model.ConflitoAusencia> pendentes = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            pendentes.add(conflito(10 + i, LocalDateTime.of(2026, 12, 8 + i, 9, 0)));
+        }
+
+        service.conflitosAusencia("Camila", pendentes, List.of(conflito(30, LocalDateTime.of(2026, 12, 5, 18, 0))));
+        service.conflitosAusencia("Camila", List.of(), List.of());
+
+        List<Notificacao> n = salvas(2);
+        assertEquals(TipoNotificacao.SUBSTITUTO_NECESSARIO, n.get(0).getTipo());
+        assertEquals(10L, n.get(0).getAgendamentoId());
+        assertTrue(n.get(0).getMensagem().startsWith("Camila estará ausente em 6 aula(s) já marcada(s): 08/12 às 09:00 (Pilates na Sala 1); "));
+        assertTrue(n.get(0).getMensagem().contains(" e mais 2."));
+        assertEquals("Aulas canceladas por ausência", n.get(1).getTitulo());
+        assertTrue(n.get(1).getMensagem().contains("1 aula(s) foram canceladas: 05/12 às 18:00 (Pilates na Sala 1)"));
+    }
+
+    @Test
+    void lembreteECancelamentoSemSubstituto() {
+        when(funcionarios.findByRoleIn(NotificacaoService.GESTAO)).thenReturn(List.of(funcionario(20L, Role.SECRETARIA, true)));
+        com.onePilates.agendamento.model.ConflitoAusencia c = conflito(10, LocalDateTime.of(2026, 12, 10, 9, 0));
+
+        service.lembreteSubstituicao(c);
+        service.aulaCanceladaSemSubstituto(c);
+
+        List<Notificacao> n = salvas(2);
+        assertEquals(TipoNotificacao.LEMBRETE_SUBSTITUTO, n.get(0).getTipo());
+        assertEquals("A aula de 10/12 às 09:00 (Pilates na Sala 1) continua sem professor, porque Camila estará ausente. "
+                + "Se ninguém for designado até 08/12 às 09:00, ela será cancelada.", n.get(0).getMensagem());
+        assertTrue(n.get(1).getMensagem().contains("ninguém substituiu Camila até o prazo"));
+    }
+
+    @Test
+    void substitutoAvisaAlunosENovoProfessor() {
+        aula.setProfessor(Fixtures.professor(6L, "Bruno"));
+        service.professorSubstituido(aula, "Camila");
+
+        List<Notificacao> n = salvas(3);
+        Notificacao paraAluno = n.stream().filter(x -> x.getDestinatarioTipo() == TipoDestinatario.ALUNO).findFirst().orElseThrow();
+        assertEquals(TipoNotificacao.PROFESSOR_SUBSTITUIDO, paraAluno.getTipo());
+        assertEquals("Sua aula de Pilates em 08/12 às 09:00 (Sala 1) agora será com Bruno. Camila não poderá comparecer.",
+                paraAluno.getMensagem());
+        Notificacao paraBruno = n.stream().filter(x -> x.getDestinatarioTipo() == TipoDestinatario.FUNCIONARIO).findFirst().orElseThrow();
+        assertEquals(6L, paraBruno.getDestinatarioId());
+        assertEquals("Pilates em 08/12 às 09:00 (Sala 1), substituindo Camila, com 2 aluno(s).", paraBruno.getMensagem());
+
+        Agendamento vazia = Fixtures.aula(11L, LocalDateTime.of(2026, 12, 9, 9, 0), null, null, null);
+        service.professorSubstituido(vazia, "Camila");
+        verify(repo, times(3)).save(any(Notificacao.class));
+    }
 }

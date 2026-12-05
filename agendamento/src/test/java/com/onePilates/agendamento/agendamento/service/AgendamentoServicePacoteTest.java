@@ -76,6 +76,8 @@ class AgendamentoServicePacoteTest {
     @Mock
 
     private com.onePilates.agendamento.notificacao.service.NotificacaoService notificacaoService;
+    @Mock
+    private com.onePilates.agendamento.ausencia.conflito.RegistroConflitos registroConflitos;
 
 
     @InjectMocks

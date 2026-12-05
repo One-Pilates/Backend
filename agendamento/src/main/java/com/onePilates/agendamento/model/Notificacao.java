@@ -27,7 +27,8 @@ public class Notificacao {
     private Long destinatarioId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
+    // varchar e não enum do MySQL: assim um tipo novo não exige alterar a coluna
+    @Column(nullable = false, length = 30, columnDefinition = "varchar(30)")
     private TipoNotificacao tipo;
 
     @Column(nullable = false, length = 120)

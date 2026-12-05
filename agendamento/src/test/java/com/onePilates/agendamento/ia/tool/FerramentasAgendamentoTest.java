@@ -41,6 +41,7 @@ import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
@@ -170,11 +171,11 @@ class FerramentasAgendamentoTest {
 
         assertThat((Map<String, Object>) tool.executar(Map.of("acao", "cancelar", "ausenciaId", 99), PROF))
                 .containsKey("erro");
-        verify(service, never()).deletarAusencia(any());
+        verify(service, never()).deletarAusencia(any(), anyBoolean());
 
         Map<String, Object> ok = (Map<String, Object>) tool.executar(Map.of("acao", "cancelar", "ausenciaId", 9), PROF);
         assertThat(ok).containsEntry("sucesso", true).containsEntry("ausenciaCancelada", 9L);
-        verify(service).deletarAusencia(9);
+        verify(service).deletarAusencia(9, true);
 
         assertThat((Map<String, Object>) tool.executar(Map.of("acao", "apagar_tudo"), PROF)).containsKey("erro");
         assertThat(tool.rolesPermitidas()).contains(Role.PROFESSOR);

@@ -122,50 +122,50 @@ class AusenciaControllerTest {
     @Test
     @WithMockUser(authorities = {"ADMINISTRADOR"})
     void atualizarAusenciaParcial_DeveRetornar200() throws Exception {
-        when(ausenciaService.atualizarAusencia(eq(1), any(AusenciaDTO.class))).thenReturn(responseDTO);
+        when(ausenciaService.atualizarAusencia(eq(1), any(AusenciaDTO.class), eq(false))).thenReturn(responseDTO);
 
         mockMvc.perform(patch("/api/ausencias/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isOk());
 
-        verify(ausenciaService).atualizarAusencia(eq(1), any(AusenciaDTO.class));
+        verify(ausenciaService).atualizarAusencia(eq(1), any(AusenciaDTO.class), eq(false));
     }
 
     @Test
     @WithMockUser(authorities = {"PROFESSOR"})
     void atualizarAusenciaParcial_DeveRetornar200_QuandoProfessor() throws Exception {
-        when(ausenciaService.atualizarAusencia(eq(1), any(AusenciaDTO.class))).thenReturn(responseDTO);
+        when(ausenciaService.atualizarAusencia(eq(1), any(AusenciaDTO.class), eq(true))).thenReturn(responseDTO);
 
         mockMvc.perform(patch("/api/ausencias/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isOk());
 
-        verify(ausenciaService).atualizarAusencia(eq(1), any(AusenciaDTO.class));
+        verify(ausenciaService).atualizarAusencia(eq(1), any(AusenciaDTO.class), eq(true));
     }
 
     @Test
     @WithMockUser(authorities = {"ADMINISTRADOR"})
     void deletar_DeveRetornar200() throws Exception {
-        doNothing().when(ausenciaService).deletarAusencia(1);
+        doNothing().when(ausenciaService).deletarAusencia(1, false);
 
         mockMvc.perform(delete("/api/ausencias/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mensagem").value("Ausência apagada com sucesso."));
 
-        verify(ausenciaService).deletarAusencia(1);
+        verify(ausenciaService).deletarAusencia(1, false);
     }
 
     @Test
     @WithMockUser(authorities = {"PROFESSOR"})
     void deletar_DeveRetornar200_QuandoProfessor() throws Exception {
-        doNothing().when(ausenciaService).deletarAusencia(1);
+        doNothing().when(ausenciaService).deletarAusencia(1, true);
 
         mockMvc.perform(delete("/api/ausencias/1"))
                 .andExpect(status().isOk());
 
-        verify(ausenciaService).deletarAusencia(1);
+        verify(ausenciaService).deletarAusencia(1, true);
     }
 }
 

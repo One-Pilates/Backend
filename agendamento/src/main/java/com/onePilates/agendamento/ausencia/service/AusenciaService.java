@@ -4,7 +4,9 @@ import com.onePilates.agendamento.ausencia.dto.AusenciaDTO;
 import com.onePilates.agendamento.notificacao.service.NotificacaoService;
 import com.onePilates.agendamento.ausencia.dto.AusenciaResponseDTO;
 import com.onePilates.agendamento.ausencia.repository.AusenciaRepository;
+import com.onePilates.agendamento.ausencia.conflito.ConflitoAusenciaService;
 import com.onePilates.agendamento.exception.EntidadeNaoEncontradaException;
+import com.onePilates.agendamento.exception.OperacaoInvalidaException;
 import com.onePilates.agendamento.model.Ausencia;
 import com.onePilates.agendamento.model.Professor;
 import com.onePilates.agendamento.professor.repository.ProfessorRepository;
@@ -25,12 +27,17 @@ public class AusenciaService {
     private final ProfessorRepository professorRepository;
 
     private final NotificacaoService notificacaoService;
+    private final ConflitoAusenciaService conflitoService;
+
+    static final String SO_A_GESTAO =
+            "Esta ausência já tem aulas aguardando substituto. Para alterá-la ou cancelá-la, fale com a secretaria.";
 
     public AusenciaService(AusenciaRepository ausenciaRepository, ProfessorRepository professorRepository,
-                           NotificacaoService notificacaoService) {
+                           NotificacaoService notificacaoService, ConflitoAusenciaService conflitoService) {
         this.ausenciaRepository = ausenciaRepository;
         this.professorRepository = professorRepository;
         this.notificacaoService = notificacaoService;
+        this.conflitoService = conflitoService;
     }
 
     @Transactional
@@ -59,6 +66,8 @@ public class AusenciaService {
             if (informadaPeloProfessor) {
                 notificacaoService.ausenciaProfessor(saved);
             }
+            // aulas já marcadas no período ganham alerta e prazo para substituto
+            conflitoService.detectar(saved);
             return toResponseDTO(saved);
         } catch (Exception e) {
             logger.error("Erro ao registrar ausência", e);
@@ -89,10 +98,19 @@ public class AusenciaService {
 
     @Transactional
     public AusenciaResponseDTO atualizarAusencia(Integer id, AusenciaDTO dto) {
+        return atualizarAusencia(id, dto, false);
+    }
+
+    /** @param peloProfessor o professor não desfaz sozinho uma ausência que já deixou aulas sem professor */
+    @Transactional
+    public AusenciaResponseDTO atualizarAusencia(Integer id, AusenciaDTO dto, boolean peloProfessor) {
         logger.info("Tentativa de atualizar ausência ID: {}", id);
         try {
             Ausencia ausencia = ausenciaRepository.findById(id)
                     .orElseThrow(() -> new EntidadeNaoEncontradaException("Ausência não encontrada"));
+            if (peloProfessor && conflitoService.temPendentes(id)) {
+                throw new OperacaoInvalidaException(SO_A_GESTAO);
+            }
             if (dto.getProfessorId() != null) {
                 Professor professor = professorRepository.findById(dto.getProfessorId())
                         .orElseThrow(() -> new EntidadeNaoEncontradaException("Professor não encontrado"));
@@ -103,7 +121,9 @@ public class AusenciaService {
             if (dto.getDiaSemanaInicio() != null) ausencia.setDiaSemanaInicio(dto.getDiaSemanaInicio());
             if (dto.getDiaSemanaFim() != null) ausencia.setDiaSemanaFim(dto.getDiaSemanaFim());
             if (dto.getMotivo() != null) ausencia.setMotivo(dto.getMotivo());
-            AusenciaResponseDTO response = toResponseDTO(ausenciaRepository.save(ausencia));
+            Ausencia salva = ausenciaRepository.save(ausencia);
+            conflitoService.ausenciaAlterada(salva);
+            AusenciaResponseDTO response = toResponseDTO(salva);
             logger.info("Ausência atualizada com sucesso. ID: {}", id);
             return response;
         } catch (Exception e) {
@@ -114,10 +134,20 @@ public class AusenciaService {
 
     @Transactional
     public void deletarAusencia(Integer id) {
+        deletarAusencia(id, false);
+    }
+
+    /** @param peloProfessor o professor não desfaz sozinho uma ausência que já deixou aulas sem professor */
+    @Transactional
+    public void deletarAusencia(Integer id, boolean peloProfessor) {
         logger.info("Tentativa de deletar ausência ID: {}", id);
         try {
             Ausencia ausencia = ausenciaRepository.findById(id)
                     .orElseThrow(() -> new EntidadeNaoEncontradaException("Ausência não encontrada"));
+            if (peloProfessor && conflitoService.temPendentes(id)) {
+                throw new OperacaoInvalidaException(SO_A_GESTAO);
+            }
+            conflitoService.ausenciaRemovida(id);
             ausenciaRepository.delete(ausencia);
             logger.info("Ausência deletada com sucesso. ID: {}", id);
         } catch (Exception e) {

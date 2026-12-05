@@ -90,6 +90,8 @@ class AgendamentoServiceFluxosTest {
     @Mock
 
     private com.onePilates.agendamento.notificacao.service.NotificacaoService notificacaoService;
+    @Mock
+    private com.onePilates.agendamento.ausencia.conflito.RegistroConflitos registroConflitos;
 
 
     @InjectMocks
@@ -592,5 +594,49 @@ class AgendamentoServiceFluxosTest {
         Set<Long> ids = criado.getAgendamentoAlunos().stream().map(v -> v.getAluno().getId())
                 .collect(java.util.stream.Collectors.toSet());
         assertEquals(Set.of(1L), ids);
+    }
+
+    // ---------- aula com alerta de ausência do professor ----------
+
+    private com.onePilates.agendamento.model.ConflitoAusencia alerta(Agendamento a) {
+        com.onePilates.agendamento.model.ConflitoAusencia c =
+                new com.onePilates.agendamento.model.ConflitoAusencia(a, null, futuro.minusHours(48), futuro.minusDays(5));
+        c.setId(40L);
+        return c;
+    }
+
+    @Test
+    void excluir_aulaComAlertaNaoAvisaOProfessorAusenteEGuardaOMotivo() {
+        Agendamento a = aula(1L, mariana, sala1, futuro, ana);
+        com.onePilates.agendamento.model.ConflitoAusencia c = alerta(a);
+        when(agendamentoRepository.existsById(1L)).thenReturn(true);
+        when(agendamentoRepository.findById(1L)).thenReturn(Optional.of(a));
+        when(registroConflitos.pendente(1L)).thenReturn(Optional.of(c));
+
+        service.excluirAgendamento(1L, "Cancelada automaticamente");
+
+        assertTrue(emails().stream().noneMatch(e -> e.getTypeEmail() == TipoEmail.AULA_CANCELADA));
+        verify(notificacaoService).aulaCancelada(eq(a), any(), eq(true));
+        verify(registroConflitos).aulaExcluida(a, Optional.of(c), "Cancelada automaticamente");
+    }
+
+    @Test
+    void atualizar_substitutoNumaAulaComAlertaNaoAvisaOAusenteEEncerraOAlerta() {
+        Agendamento a = aula(1L, mariana, sala1, futuro, ana);
+        com.onePilates.agendamento.model.ConflitoAusencia c = alerta(a);
+        when(agendamentoRepository.findById(1L)).thenReturn(Optional.of(a));
+        when(professorRepository.findById(6L)).thenReturn(Optional.of(joao));
+        when(registroConflitos.pendente(1L)).thenReturn(Optional.of(c));
+        salvarDevolvendoOMesmo();
+
+        AgendamentoDTO mudanca = new AgendamentoDTO();
+        mudanca.setProfessorId(6L);
+        AgendamentoResponseDTO resp = service.atualizarAgendamento(1L, mudanca);
+
+        List<EmailRequestDTO> enviados = emails();
+        assertEquals(1, enviados.size());
+        assertEquals(TipoEmail.AULA_CRIADA, enviados.get(0).getTypeEmail());
+        verify(registroConflitos).aulaAtualizada(a, mariana, true, Optional.of(c));
+        assertEquals(40L, resp.getConflitoAusencia().id());
     }
 }

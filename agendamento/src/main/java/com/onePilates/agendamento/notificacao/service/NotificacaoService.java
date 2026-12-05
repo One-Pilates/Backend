@@ -8,6 +8,7 @@ import com.onePilates.agendamento.funcionario.repository.FuncionarioRepository;
 import com.onePilates.agendamento.model.Agendamento;
 import com.onePilates.agendamento.model.AgendamentoAluno;
 import com.onePilates.agendamento.model.Aluno;
+import com.onePilates.agendamento.model.ConflitoAusencia;
 import com.onePilates.agendamento.model.Ausencia;
 import com.onePilates.agendamento.model.DispositivoPush;
 import com.onePilates.agendamento.model.Funcionario;
@@ -105,8 +106,17 @@ public class NotificacaoService {
 
     /** @param devolvida por aluno, se o crédito voltou ao pacote (pode faltar quem não tinha débito) */
     public void aulaCancelada(Agendamento aula, Map<Long, Boolean> devolvida) {
-        String texto = "A aula de " + descreverAula(aula) + " foi cancelada.";
-        if (aula.getProfessor() != null) {
+        aulaCancelada(aula, devolvida, false);
+    }
+
+    /**
+     * @param porAusenciaDoProfessor o professor ausente não é avisado (ele já sabe e saiu dessas aulas) e o aluno
+     *                               fica sabendo o motivo
+     */
+    public void aulaCancelada(Agendamento aula, Map<Long, Boolean> devolvida, boolean porAusenciaDoProfessor) {
+        String texto = "A aula de " + descreverAula(aula) + " foi cancelada."
+                + (porAusenciaDoProfessor ? " O professor não poderá comparecer e não houve substituto." : "");
+        if (aula.getProfessor() != null && !porAusenciaDoProfessor) {
             criar(TipoDestinatario.FUNCIONARIO, aula.getProfessor().getId(), TipoNotificacao.AULA_CANCELADA,
                     "Aula cancelada", texto, aula.getId());
         }
@@ -115,6 +125,71 @@ public class NotificacaoService {
             criar(TipoDestinatario.ALUNO, aluno.getId(), TipoNotificacao.AULA_CANCELADA, "Aula cancelada",
                     texto + (voltou ? " O crédito voltou para o seu pacote." : ""), aula.getId());
         }
+    }
+
+    /** Ausência registrada em cima de aulas já marcadas: a gestão precisa designar substitutos (ou já houve cancelamento). */
+    public void conflitosAusencia(String professor, List<ConflitoAusencia> pendentes, List<ConflitoAusencia> canceladas) {
+        if (!pendentes.isEmpty()) {
+            paraGestao(TipoNotificacao.SUBSTITUTO_NECESSARIO, "Aulas sem professor",
+                    professor + " estará ausente em " + pendentes.size() + " aula(s) já marcada(s): " + listar(pendentes)
+                            + ". Designe um substituto na agenda; sem substituto até o prazo, a aula é cancelada.",
+                    pendentes.get(0).getAgendamentoId());
+        }
+        if (!canceladas.isEmpty()) {
+            paraGestao(TipoNotificacao.AULA_CANCELADA, "Aulas canceladas por ausência",
+                    professor + " avisou a ausência em cima da hora e " + canceladas.size() + " aula(s) foram canceladas: "
+                            + listar(canceladas) + ". Os alunos foram avisados e o crédito voltou ao pacote.",
+                    null);
+        }
+    }
+
+    public void lembreteSubstituicao(ConflitoAusencia c) {
+        paraGestao(TipoNotificacao.LEMBRETE_SUBSTITUTO, "Falta designar substituto",
+                "A aula de " + c.getDataHoraAula().format(DATA_HORA) + " (" + c.getDescricaoAula() + ") continua sem professor, porque "
+                        + c.getProfessorAusenteNome() + " estará ausente. Se ninguém for designado até "
+                        + c.getPrazo().format(DATA_HORA) + ", ela será cancelada.",
+                c.getAgendamentoId());
+    }
+
+    public void aulaCanceladaSemSubstituto(ConflitoAusencia c) {
+        paraGestao(TipoNotificacao.AULA_CANCELADA, "Aula cancelada sem substituto",
+                "A aula de " + c.getDataHoraAula().format(DATA_HORA) + " (" + c.getDescricaoAula()
+                        + ") foi cancelada porque ninguém substituiu " + c.getProfessorAusenteNome()
+                        + " até o prazo. Os alunos foram avisados e o crédito voltou ao pacote.",
+                c.getAgendamentoId());
+    }
+
+    /** Substituto designado: os alunos ficam sabendo quem dará a aula e o novo professor recebe a aula na agenda. */
+    public void professorSubstituido(Agendamento aula, String professorAusente) {
+        String quando = descreverAula(aula);
+        String novo = aula.getProfessor() == null ? "outro professor" : aula.getProfessor().getNome();
+        for (Aluno aluno : alunosDa(aula)) {
+            criar(TipoDestinatario.ALUNO, aluno.getId(), TipoNotificacao.PROFESSOR_SUBSTITUIDO, "Troca de professor",
+                    "Sua aula de " + quando + " agora será com " + novo + ". " + professorAusente
+                            + " não poderá comparecer.", aula.getId());
+        }
+        if (aula.getProfessor() != null) {
+            int alunos = alunosDa(aula).size();
+            criar(TipoDestinatario.FUNCIONARIO, aula.getProfessor().getId(), TipoNotificacao.AULA_AGENDADA,
+                    "Nova aula na sua agenda", quando + ", substituindo " + professorAusente
+                            + (alunos > 0 ? ", com " + alunos + " aluno(s)." : "."), aula.getId());
+        }
+    }
+
+    private static String listar(List<ConflitoAusencia> conflitos) {
+        StringBuilder sb = new StringBuilder();
+        int mostrados = Math.min(conflitos.size(), 4);
+        for (int i = 0; i < mostrados; i++) {
+            ConflitoAusencia c = conflitos.get(i);
+            if (i > 0) {
+                sb.append("; ");
+            }
+            sb.append(c.getDataHoraAula().format(DATA_HORA)).append(" (").append(c.getDescricaoAula()).append(')');
+        }
+        if (conflitos.size() > mostrados) {
+            sb.append(" e mais ").append(conflitos.size() - mostrados);
+        }
+        return sb.toString();
     }
 
     public void lembreteConfirmacao(AgendamentoAluno vinculo) {

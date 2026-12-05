@@ -1,6 +1,7 @@
 package com.onePilates.agendamento.agendamento.dto;
 
 import com.onePilates.agendamento.aluno.dto.AlunoAgendamentoResponseDTO;
+import com.onePilates.agendamento.ausencia.conflito.dto.ConflitoAusenciaDTO;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -25,6 +26,17 @@ public class AgendamentoResponseDTO {
     }
 
     public AgendamentoResponseDTO() {
+    }
+
+    /** Alerta de ausência do professor: aula aguardando substituto até o prazo (null quando não há). */
+    private ConflitoAusenciaDTO conflitoAusencia;
+
+    public ConflitoAusenciaDTO getConflitoAusencia() {
+        return conflitoAusencia;
+    }
+
+    public void setConflitoAusencia(ConflitoAusenciaDTO conflitoAusencia) {
+        this.conflitoAusencia = conflitoAusencia;
     }
 
     /** Avisos não bloqueantes, por exemplo alunos além do pacote de aulas. */
