@@ -164,7 +164,7 @@ class AlunoPortalControllerTest {
     @WithMockUser(username = EMAIL, authorities = {"ALUNO"})
     void perfil_atualizaSoTelefoneENotificacoes() throws Exception {
         when(portalService.atualizarPerfil(eq(EMAIL), any(AtualizarPerfilAlunoDTO.class)))
-                .thenReturn(new PerfilAlunoDTO(1L, "Ana", EMAIL, "11 98765-4321", true, false));
+                .thenReturn(new PerfilAlunoDTO(1L, "Ana", EMAIL, "11 98765-4321", true, false, null));
 
         mockMvc.perform(patch("/api/aluno/perfil")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -43,3 +43,6 @@ build/
 
 # Permitir arquivo de exemplo
 !.env.example
+
+# Exames e laudos dos alunos (dado de saúde): nunca vão para o git
+anexos-saude/

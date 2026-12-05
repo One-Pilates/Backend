@@ -29,6 +29,10 @@ public class Aluno {
 
     private Boolean notificacaoAtiva;
 
+    /** Caminho da foto de perfil em imagens/alunos (nome aleatório, não dá para adivinhar). */
+    @Column(length = 300)
+    private String foto;
+
     private String observacao;
 
     @OneToOne(cascade = CascadeType.ALL)
@@ -141,6 +145,14 @@ public class Aluno {
 
     public void setTipoContato(String tipoContato) {
         this.tipoContato = tipoContato;
+    }
+
+    public String getFoto() {
+        return foto;
+    }
+
+    public void setFoto(String foto) {
+        this.foto = foto;
     }
 
     public Boolean getNotificacaoAtiva() {

@@ -25,13 +25,22 @@ public class ImagemService {
         return uploadFoto(file, administradorId, "administradores");
     }
 
+    /** Foto do aluno: nome aleatório (UUID), porque o caminho é servido sem login como as fotos da equipe. */
+    public String uploadFotoAluno(MultipartFile file, Long alunoId, String extensao) {
+        return uploadFoto(file, alunoId, "alunos", "foto-" + java.util.UUID.randomUUID() + "." + extensao);
+    }
+
     private String uploadFoto(MultipartFile file, Long entidadeId, String pasta) {
+        return uploadFoto(file, entidadeId, pasta, null);
+    }
+
+    private String uploadFoto(MultipartFile file, Long entidadeId, String pasta, String nomeFixo) {
         try {
             if (file == null || file.isEmpty()) {
                 throw new RuntimeException("Arquivo de imagem não pode ser vazio");
             }
-            String extensao = obterExtensao(file.getOriginalFilename());
-            String nomeArquivo = "foto-perfil-" + System.currentTimeMillis() + "." + extensao;
+            String nomeArquivo = nomeFixo != null ? nomeFixo
+                    : "foto-perfil-" + System.currentTimeMillis() + "." + obterExtensao(file.getOriginalFilename());
             Path diretorioDestino = DIRETORIO_IMAGENS.resolve(pasta).resolve(String.valueOf(entidadeId)).normalize();
             if (!diretorioDestino.startsWith(DIRETORIO_IMAGENS)) {
                 throw new IOException("Caminho de imagem inválido");

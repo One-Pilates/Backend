@@ -46,6 +46,8 @@ class SaudeAlunoServicesTest {
     private AlunoEvidenciaSalvaRepository evidenciaRepository;
     @Mock
     private AcessoAlunoService acesso;
+    @Mock
+    private com.onePilates.agendamento.anexo.AnexoDiagnosticoService anexos;
 
     private DiagnosticoService diagnosticos;
     private EvidenciaSalvaService evidencias;
@@ -54,7 +56,7 @@ class SaudeAlunoServicesTest {
 
     @BeforeEach
     void setUp() {
-        diagnosticos = new DiagnosticoService(diagnosticoRepository, acesso);
+        diagnosticos = new DiagnosticoService(diagnosticoRepository, acesso, anexos);
         evidencias = new EvidenciaSalvaService(evidenciaRepository, acesso);
         ana = Fixtures.aluno(1L, "Ana", "ana@teste.com");
         professora = Fixtures.professor(5L, "Mariana");
@@ -162,6 +164,7 @@ class SaudeAlunoServicesTest {
         diagnosticos.excluir(1L, 3L, professora);
 
         verify(acesso).exigirAcesso(professora, 1L, true);
+        verify(anexos).removerDoDiagnostico(3L);
         verify(diagnosticoRepository).delete(d);
     }
 

@@ -14,6 +14,7 @@ public class AlunoResponseDTO {
     private Boolean alunoComLimitacoesFisicas;
     private String telefone;
     private Boolean notificacaoAtiva;
+    private String foto;
     private String observacao;
     private EnderecoResponseDTO endereco;
 
@@ -83,6 +84,14 @@ public class AlunoResponseDTO {
 
     public Boolean getNotificacaoAtiva() {
         return notificacaoAtiva;
+    }
+
+    public String getFoto() {
+        return foto;
+    }
+
+    public void setFoto(String foto) {
+        this.foto = foto;
     }
 
     public void setNotificacaoAtiva(Boolean notificacaoAtiva) {

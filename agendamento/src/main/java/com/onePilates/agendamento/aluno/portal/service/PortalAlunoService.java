@@ -331,7 +331,7 @@ public class PortalAlunoService {
 
     private PerfilAlunoDTO paraPerfil(Aluno aluno) {
         return new PerfilAlunoDTO(aluno.getId(), aluno.getNome(), aluno.getEmail(), aluno.getTipoContato(),
-                aluno.getStatus(), aluno.getNotificacaoAtiva());
+                aluno.getStatus(), aluno.getNotificacaoAtiva(), aluno.getFoto());
     }
 
     private AulaAlunoDTO paraDTO(AgendamentoAluno vinculo, LocalDateTime agora) {

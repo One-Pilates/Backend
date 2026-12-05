@@ -1,5 +1,6 @@
 package com.onePilates.agendamento.evidencia.service;
 
+import com.onePilates.agendamento.anexo.AnexoDiagnosticoService;
 import com.onePilates.agendamento.evidencia.dto.DiagnosticoRequestDTO;
 import com.onePilates.agendamento.evidencia.dto.DiagnosticoResponseDTO;
 import com.onePilates.agendamento.evidencia.repository.AlunoDiagnosticoRepository;
@@ -19,10 +20,13 @@ public class DiagnosticoService {
 
     private final AlunoDiagnosticoRepository repository;
     private final AcessoAlunoService acessoAlunoService;
+    private final AnexoDiagnosticoService anexoService;
 
-    public DiagnosticoService(AlunoDiagnosticoRepository repository, AcessoAlunoService acessoAlunoService) {
+    public DiagnosticoService(AlunoDiagnosticoRepository repository, AcessoAlunoService acessoAlunoService,
+                              AnexoDiagnosticoService anexoService) {
         this.repository = repository;
         this.acessoAlunoService = acessoAlunoService;
+        this.anexoService = anexoService;
     }
 
     public List<DiagnosticoResponseDTO> listar(Long alunoId, Funcionario usuario) {
@@ -58,7 +62,9 @@ public class DiagnosticoService {
     @Transactional
     public void excluir(Long alunoId, Long diagnosticoId, Funcionario usuario) {
         acessoAlunoService.exigirAcesso(usuario, alunoId, true);
-        repository.delete(buscar(alunoId, diagnosticoId));
+        AlunoDiagnostico d = buscar(alunoId, diagnosticoId);
+        anexoService.removerDoDiagnostico(d.getId());
+        repository.delete(d);
     }
 
     private AlunoDiagnostico buscar(Long alunoId, Long diagnosticoId) {

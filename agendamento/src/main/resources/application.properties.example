@@ -51,3 +51,8 @@ app.ausencia.intervalo-ms=${AUSENCIA_INTERVALO_MS:300000}
 app.solicitacao.antecedencia-minima-horas=${SOLICITACAO_ANTECEDENCIA_HORAS:2}
 app.solicitacao.dias-a-frente=${SOLICITACAO_DIAS_A_FRENTE:30}
 app.solicitacao.intervalo-ms=${SOLICITACAO_INTERVALO_MS:300000}
+
+# Exames e laudos dos diagnósticos (dado de saúde): pasta privada, nunca servida como estática
+app.anexos.diretorio=${ANEXOS_DIR:anexos-saude}
+app.anexos.tamanho-maximo-mb=${ANEXOS_TAMANHO_MAXIMO_MB:10}
+app.anexos.maximo-por-diagnostico=${ANEXOS_MAXIMO_POR_DIAGNOSTICO:20}

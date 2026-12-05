@@ -56,6 +56,11 @@ class AlunoServiceTest {
     @Mock
     private CancelamentoAulaRepository cancelamentoRepository;
 
+    @Mock
+    private com.onePilates.agendamento.anexo.AnexoDiagnosticoService anexoService;
+    @Mock
+    private FotoAlunoService fotoService;
+
     @InjectMocks
     private AlunoService alunoService;
 
@@ -291,6 +296,7 @@ class AlunoServiceTest {
         verify(alunoRepository).existsById(1L);
         verify(pacoteService).removerDadosDoAluno(1L);
         verify(cancelamentoRepository).deleteByAlunoId(1L);
+        verify(anexoService).removerDoAluno(1L);
         verify(alunoRepository).deleteById(1L);
     }
 

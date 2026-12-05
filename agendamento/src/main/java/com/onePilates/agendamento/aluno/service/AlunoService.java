@@ -1,5 +1,6 @@
 package com.onePilates.agendamento.aluno.service;
 
+import com.onePilates.agendamento.anexo.AnexoDiagnosticoService;
 import com.onePilates.agendamento.aluno.dto.AlunoDTO;
 import com.onePilates.agendamento.aluno.dto.AlunoPaginadoResponseDTO;
 import com.onePilates.agendamento.aluno.dto.AlunoResponseDTO;
@@ -40,16 +41,21 @@ public class AlunoService {
     private final RabbitMQProducer rabbitMQ;
     private final PacoteAulaService pacoteService;
     private final CancelamentoAulaRepository cancelamentoRepository;
+    private final AnexoDiagnosticoService anexoService;
+    private final FotoAlunoService fotoService;
 
     public AlunoService(AlunoRepository alunoRepository, FuncionarioRepository funcionarioRepository,
                         PasswordEncoder passwordEncoder, RabbitMQProducer rabbitMQ,
-                        PacoteAulaService pacoteService, CancelamentoAulaRepository cancelamentoRepository) {
+                        PacoteAulaService pacoteService, CancelamentoAulaRepository cancelamentoRepository,
+                        AnexoDiagnosticoService anexoService, FotoAlunoService fotoService) {
         this.alunoRepository = alunoRepository;
         this.funcionarioRepository = funcionarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.rabbitMQ = rabbitMQ;
         this.pacoteService = pacoteService;
         this.cancelamentoRepository = cancelamentoRepository;
+        this.anexoService = anexoService;
+        this.fotoService = fotoService;
     }
 
     /**
@@ -158,6 +164,8 @@ public class AlunoService {
             // pacote, movimentos e cancelamentos referenciam o aluno por chave estrangeira
             pacoteService.removerDadosDoAluno(id);
             cancelamentoRepository.deleteByAlunoId(id);
+            anexoService.removerDoAluno(id); // exames e laudos: registro e arquivo na pasta privada
+            alunoRepository.findById(id).ifPresent(fotoService::apagarArquivo);
             alunoRepository.deleteById(id);
             logger.info("Aluno excluído com sucesso. ID: {}", id);
         } catch (Exception e) {
@@ -237,6 +245,7 @@ public class AlunoService {
         dto.setAlunoComLimitacoesFisicas(aluno.getAlunoComLimitacoesFisicas());
         dto.setTelefone(aluno.getTipoContato());
         dto.setNotificacaoAtiva(aluno.getNotificacaoAtiva());
+        dto.setFoto(aluno.getFoto());
         dto.setObservacao(aluno.getObservacao());
 
         EnderecoResponseDTO enderecoDTO = new EnderecoResponseDTO();
