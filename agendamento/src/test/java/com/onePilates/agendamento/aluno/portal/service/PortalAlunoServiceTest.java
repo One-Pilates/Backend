@@ -75,6 +75,11 @@ class PortalAlunoServiceTest {
     @Mock
     private RabbitMQProducer rabbitMQ;
 
+    @Mock
+
+    private com.onePilates.agendamento.notificacao.service.NotificacaoService notificacaoService;
+
+
     @InjectMocks
     private PortalAlunoService service;
 

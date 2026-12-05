@@ -33,6 +33,11 @@ class AusenciaServiceTest {
     @Mock
     private ProfessorRepository professorRepository;
 
+    @Mock
+
+    private com.onePilates.agendamento.notificacao.service.NotificacaoService notificacaoService;
+
+
     @InjectMocks
     private AusenciaService ausenciaService;
 

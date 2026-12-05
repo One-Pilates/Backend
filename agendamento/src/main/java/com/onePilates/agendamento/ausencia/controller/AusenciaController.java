@@ -1,5 +1,8 @@
 package com.onePilates.agendamento.ausencia.controller;
 
+import com.onePilates.agendamento.auth.security.UsuarioLogado;
+import com.onePilates.agendamento.model.enums.Role;
+import org.springframework.security.core.Authentication;
 import com.onePilates.agendamento.ausencia.dto.AusenciaDTO;
 import com.onePilates.agendamento.ausencia.dto.AusenciaResponseDTO;
 import com.onePilates.agendamento.ausencia.service.AusenciaService;
@@ -26,8 +29,9 @@ public class AusenciaController {
 
     @PostMapping
     @PreAuthorize("hasAnyAuthority('ADMINISTRADOR', 'SECRETARIA', 'PROFESSOR')")
-    public ResponseEntity<AusenciaResponseDTO> registrar( @Valid @RequestBody AusenciaDTO dto) {
-        AusenciaResponseDTO response = ausenciaService.registrarAusencia(dto);
+    public ResponseEntity<AusenciaResponseDTO> registrar(@Valid @RequestBody AusenciaDTO dto, Authentication auth) {
+        AusenciaResponseDTO response = ausenciaService.registrarAusencia(dto,
+                UsuarioLogado.temPerfil(auth, Role.PROFESSOR));
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

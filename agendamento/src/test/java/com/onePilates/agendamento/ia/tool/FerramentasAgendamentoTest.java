@@ -209,14 +209,14 @@ class FerramentasAgendamentoTest {
         assertThat((String) ((Map<String, Object>) tool.executar(sobreposta, PROF)).get("erro")).contains("sobrepõe");
 
         AusenciaResponseDTO criada = ausencia(30, segunda.atStartOfDay(), segunda.plusDays(6).atTime(23, 59));
-        when(service.registrarAusencia(any())).thenReturn(criada);
+        when(service.registrarAusencia(any(), eq(true))).thenReturn(criada);
         Map<String, Object> valida = new HashMap<>(Map.of("acao", "registrar", "motivo", "Congresso",
                 "dataInicio", segunda.toString(), "dataFim", segunda.plusDays(6).toString()));
         Map<String, Object> r = (Map<String, Object>) tool.executar(valida, PROF);
 
         assertThat(r).containsEntry("sucesso", true).containsEntry("id", 30);
         ArgumentCaptor<AusenciaDTO> dto = ArgumentCaptor.forClass(AusenciaDTO.class);
-        verify(service).registrarAusencia(dto.capture());
+        verify(service).registrarAusencia(dto.capture(), eq(true));
         assertThat(dto.getValue().getProfessorId()).isEqualTo(3L);
         assertThat(dto.getValue().getDiaSemanaInicio()).isEqualTo(DiaSemana.SEGUNDA);
         assertThat(dto.getValue().getDiaSemanaFim()).isEqualTo(DiaSemana.DOMINGO);
@@ -228,7 +228,7 @@ class FerramentasAgendamentoTest {
         AusenciaService service = mock(AusenciaService.class);
         MinhasAusenciasTool tool = new MinhasAusenciasTool(service);
         when(service.listarPorProfessor(3L)).thenReturn(List.of());
-        when(service.registrarAusencia(any())).thenAnswer(inv -> {
+        when(service.registrarAusencia(any(), eq(true))).thenAnswer(inv -> {
             AusenciaDTO d = inv.getArgument(0);
             return ausencia(1, d.getDataInicio(), d.getDataFim());
         });
@@ -239,7 +239,7 @@ class FerramentasAgendamentoTest {
             tool.executar(new HashMap<>(Map.of("acao", "registrar", "motivo", "x", "dataInicio", dia, "dataFim", dia)), PROF);
         }
         ArgumentCaptor<AusenciaDTO> dto = ArgumentCaptor.forClass(AusenciaDTO.class);
-        verify(service, times(7)).registrarAusencia(dto.capture());
+        verify(service, times(7)).registrarAusencia(dto.capture(), eq(true));
         dto.getAllValues().forEach(d -> vistos.add(d.getDiaSemanaInicio()));
         assertThat(vistos).containsExactly(DiaSemana.values());
     }

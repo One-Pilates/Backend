@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,6 +39,11 @@ class LembretePresencaServiceTest {
     private AgendamentoAlunoRepository agendamentoAlunoRepository;
     @Mock
     private RabbitMQProducer rabbitMQ;
+
+    @Mock
+
+    private com.onePilates.agendamento.notificacao.service.NotificacaoService notificacaoService;
+
 
     @InjectMocks
     private LembretePresencaService service;
@@ -87,15 +93,16 @@ class LembretePresencaServiceTest {
     }
 
     @Test
-    void naoMarcaComoEnviadoSeAFilaFalharParaTentarDeNovoNoProximoCiclo() {
+    void falhaNoEmailNaoReenviaPorqueONotificacaoDoAppJaSaiu() {
         when(agendamentoAlunoRepository.pendentesDeLembrete(any(), any())).thenReturn(List.of(vinculo));
         doThrow(new RuntimeException("rabbit fora do ar")).when(rabbitMQ).enviarPraFilaDeEmails(any());
 
         int enviados = service.enviarPendentes(AGORA);
 
-        assertEquals(0, enviados);
-        assertNull(vinculo.getLembreteEnviadoEm());
-        verify(agendamentoAlunoRepository, never()).save(any());
+        assertEquals(1, enviados);
+        verify(notificacaoService).lembreteConfirmacao(vinculo);
+        assertEquals(AGORA, vinculo.getLembreteEnviadoEm());
+        verify(agendamentoAlunoRepository).save(vinculo);
     }
 
     @Test
@@ -107,19 +114,21 @@ class LembretePresencaServiceTest {
 
         int enviados = service.enviarPendentes(AGORA);
 
-        assertEquals(1, enviados);
-        assertNull(vinculo.getLembreteEnviadoEm());
+        assertEquals(2, enviados);
+        assertNotNull(vinculo.getLembreteEnviadoEm());
         assertNotNull(vinculoBia.getLembreteEnviadoEm());
+        verify(rabbitMQ, times(2)).enviarPraFilaDeEmails(any());
     }
 
     @Test
-    void ignoraAlunoSemEmail() {
+    void alunoSemEmailRecebeSoANotificacaoDoApp() {
         ana.setEmail(" ");
         when(agendamentoAlunoRepository.pendentesDeLembrete(any(), any())).thenReturn(List.of(vinculo));
 
         int enviados = service.enviarPendentes(AGORA);
 
-        assertEquals(0, enviados);
+        assertEquals(1, enviados);
+        verify(notificacaoService).lembreteConfirmacao(vinculo);
         verify(rabbitMQ, never()).enviarPraFilaDeEmails(any());
     }
 }

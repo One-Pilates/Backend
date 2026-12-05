@@ -3,6 +3,7 @@ package com.onePilates.agendamento.agendamento.service;
 import com.onePilates.agendamento.agendamento.dto.AgendamentoDTO;
 import com.onePilates.agendamento.agendamento.dto.AgendamentoResponseDTO;
 import com.onePilates.agendamento.agendamento.observer.AgendamentoNotifier;
+import com.onePilates.agendamento.notificacao.service.NotificacaoService;
 import com.onePilates.agendamento.agendamento.repository.AgendamentoAlunoRepository;
 import com.onePilates.agendamento.agendamento.repository.AgendamentoRepository;
 import com.onePilates.agendamento.agendamento.validator.AgendamentoValidator;
@@ -59,8 +60,10 @@ public class AgendamentoService {
     private final AgendamentoValidator agendamentoValidator;
     private final RabbitMQProducer rabbitMQ;
     private final PacoteAulaService pacoteService;
+    private final NotificacaoService notificacaoService;
 
-    public AgendamentoService(AgendamentoRepository agendamentoRepository, ProfessorRepository professorRepository, SalaRepository salaRepository, EspecialidadeRepository especialidadeRepository, AlunoRepository alunoRepository, AgendamentoNotifier notifier, AgendamentoAlunoRepository agendamentoAlunoRepository, AgendamentoValidator agendamentoValidator, RabbitMQProducer rabbitMQ, PacoteAulaService pacoteService) {
+    public AgendamentoService(AgendamentoRepository agendamentoRepository, ProfessorRepository professorRepository, SalaRepository salaRepository, EspecialidadeRepository especialidadeRepository, AlunoRepository alunoRepository, AgendamentoNotifier notifier, AgendamentoAlunoRepository agendamentoAlunoRepository, AgendamentoValidator agendamentoValidator, RabbitMQProducer rabbitMQ, PacoteAulaService pacoteService, NotificacaoService notificacaoService) {
+        this.notificacaoService = notificacaoService;
         this.pacoteService = pacoteService;
         this.agendamentoRepository = agendamentoRepository;
         this.professorRepository = professorRepository;
@@ -106,6 +109,7 @@ public class AgendamentoService {
                     .orElseThrow(() -> new EntidadeNaoEncontradaException("Erro ao recarregar agendamento"));
 
             registrarAlunosNaAula(agendamento, agendamento.getAgendamentoAlunos());
+            notificacaoService.aulaAgendada(agendamento);
 
             Professor professor = agendamento.getProfessor();
             if (Boolean.TRUE.equals(professor.getNotificacaoAtiva())) {
@@ -148,6 +152,7 @@ public class AgendamentoService {
                     .orElseThrow(() -> new EntidadeNaoEncontradaException("Erro ao recarregar agendamento"));
 
             registrarAlunosNaAula(agendamento, agendamento.getAgendamentoAlunos());
+            notificacaoService.aulaAgendada(agendamento);
 
             Professor professor = agendamento.getProfessor();
 
@@ -476,6 +481,10 @@ public class AgendamentoService {
             agendamentoSalvo = agendamentoRepository.findById(agendamentoSalvo.getId())
                     .orElseThrow(() -> new EntidadeNaoEncontradaException("Erro ao recarregar agendamento"));
             
+            notificacaoService.alunosAlterados(agendamentoSalvo,
+                    alunosNovos.stream().map(AgendamentoAluno::getAluno).toList(),
+                    alunosRemovidos.stream().map(AgendamentoAluno::getAluno).toList());
+
             // Notificações de atualização
             if (professorFoiTrocado) {
                 // Caso especial: troca de professor - notificar ambos
@@ -598,6 +607,7 @@ public class AgendamentoService {
                 aulaDevolvida.put(vinculo.getAluno().getId(),
                         pacoteService.devolver(vinculo, MotivoMovimentoPacote.DEVOLUCAO_EQUIPE));
             }
+            notificacaoService.aulaCancelada(agendamento, aulaDevolvida);
 
             for (Aluno aluno : agendamento.getAlunos()) {
                 System.out.println("Verificando notificação do aluno: " + aluno.getNome());

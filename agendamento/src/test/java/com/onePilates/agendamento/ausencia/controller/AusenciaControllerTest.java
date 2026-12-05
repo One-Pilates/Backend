@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -69,7 +70,7 @@ class AusenciaControllerTest {
     @Test
     @WithMockUser(authorities = {"ADMINISTRADOR"})
     void registrar_DeveRetornar201() throws Exception {
-        when(ausenciaService.registrarAusencia(any(AusenciaDTO.class))).thenReturn(responseDTO);
+        when(ausenciaService.registrarAusencia(any(AusenciaDTO.class), anyBoolean())).thenReturn(responseDTO);
 
         mockMvc.perform(post("/api/ausencias")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -77,20 +78,20 @@ class AusenciaControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1));
 
-        verify(ausenciaService).registrarAusencia(any(AusenciaDTO.class));
+        verify(ausenciaService).registrarAusencia(any(AusenciaDTO.class), eq(false));
     }
 
     @Test
     @WithMockUser(authorities = {"PROFESSOR"})
     void registrar_DeveRetornar201_QuandoProfessor() throws Exception {
-        when(ausenciaService.registrarAusencia(any(AusenciaDTO.class))).thenReturn(responseDTO);
+        when(ausenciaService.registrarAusencia(any(AusenciaDTO.class), anyBoolean())).thenReturn(responseDTO);
 
         mockMvc.perform(post("/api/ausencias")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isCreated());
 
-        verify(ausenciaService).registrarAusencia(any(AusenciaDTO.class));
+        verify(ausenciaService).registrarAusencia(any(AusenciaDTO.class), eq(true));
     }
 
     @Test

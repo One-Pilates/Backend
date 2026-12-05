@@ -1,5 +1,6 @@
 package com.onePilates.agendamento.aluno.portal.service;
 
+import com.onePilates.agendamento.notificacao.service.NotificacaoService;
 import com.onePilates.agendamento.agendamento.repository.AgendamentoAlunoRepository;
 import com.onePilates.agendamento.agendamento.repository.AgendamentoRepository;
 import com.onePilates.agendamento.agendamento.service.AgendamentoService;
@@ -68,11 +69,13 @@ public class PortalAlunoService {
     private final PacoteAulaService pacoteService;
     private final AgendamentoService agendamentoService;
     private final RabbitMQProducer rabbitMQ;
+    private final NotificacaoService notificacaoService;
 
     public PortalAlunoService(AlunoRepository alunoRepository, AgendamentoAlunoRepository agendamentoAlunoRepository,
                               AgendamentoRepository agendamentoRepository, CancelamentoAulaRepository cancelamentoRepository,
                               PacoteAulaService pacoteService, AgendamentoService agendamentoService,
-                              RabbitMQProducer rabbitMQ) {
+                              RabbitMQProducer rabbitMQ, NotificacaoService notificacaoService) {
+        this.notificacaoService = notificacaoService;
         this.alunoRepository = alunoRepository;
         this.agendamentoAlunoRepository = agendamentoAlunoRepository;
         this.agendamentoRepository = agendamentoRepository;
@@ -131,6 +134,7 @@ public class PortalAlunoService {
         if (!vinculo.isPresencaConfirmada()) {
             vinculo.confirmarPresenca();
             agendamentoAlunoRepository.save(vinculo);
+            notificacaoService.alunoConfirmouPresenca(aluno, vinculo.getAgendamento());
         }
     }
 
@@ -166,6 +170,7 @@ public class PortalAlunoService {
 
         cancelamentoRepository.save(new CancelamentoAula(aluno, agendamento, devolvida, foraDoPrazo));
         notificarAlunoCancelamento(aluno, agendamento, foraDoPrazo, tinhaDebito ? devolvida : null);
+        notificacaoService.alunoCancelouPresenca(aluno, agendamento, foraDoPrazo);
 
         agendamento.getAgendamentoAlunos().remove(vinculo);
         if (agendamento.getAgendamentoAlunos().isEmpty()) {

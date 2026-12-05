@@ -1,0 +1,356 @@
+package com.onePilates.agendamento.notificacao.service;
+
+import com.onePilates.agendamento.aluno.repository.AlunoRepository;
+import com.onePilates.agendamento.exception.EntidadeNaoEncontradaException;
+import com.onePilates.agendamento.exception.OperacaoInvalidaException;
+import com.onePilates.agendamento.funcionario.repository.FuncionarioRepository;
+import com.onePilates.agendamento.model.*;
+import com.onePilates.agendamento.model.enums.DiaSemana;
+import com.onePilates.agendamento.model.enums.Role;
+import com.onePilates.agendamento.model.enums.TipoDestinatario;
+import com.onePilates.agendamento.model.enums.TipoNotificacao;
+import com.onePilates.agendamento.notificacao.dto.NotificacaoDTO;
+import com.onePilates.agendamento.notificacao.repository.DispositivoPushRepository;
+import com.onePilates.agendamento.notificacao.repository.NotificacaoRepository;
+import com.onePilates.agendamento.testsupport.Fixtures;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class NotificacaoServiceTest {
+
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-05T15:00:00Z"), ZoneId.of("America/Sao_Paulo"));
+    private NotificacaoRepository repo;
+    private DispositivoPushRepository dispositivos;
+    private FuncionarioRepository funcionarios;
+    private AlunoRepository alunos;
+    private ExpoPushClient push;
+    private NotificacaoService service;
+
+    private final Professor camila = Fixtures.professor(5L, "Camila");
+    private final Aluno ana = Fixtures.aluno(1L, "Ana", "ana@t.com");
+    private final Aluno bia = Fixtures.aluno(2L, "Bia", "bia@t.com");
+    private Agendamento aula;
+
+    @BeforeEach
+    void setUp() {
+        repo = mock(NotificacaoRepository.class);
+        dispositivos = mock(DispositivoPushRepository.class);
+        funcionarios = mock(FuncionarioRepository.class);
+        alunos = mock(AlunoRepository.class);
+        push = mock(ExpoPushClient.class);
+        service = new NotificacaoService(repo, dispositivos, funcionarios, alunos, push, clock);
+        when(repo.save(any(Notificacao.class))).thenAnswer(inv -> {
+            Notificacao n = inv.getArgument(0);
+            n.setId(99L);
+            return n;
+        });
+        aula = Fixtures.aula(10L, LocalDateTime.of(2026, 12, 8, 9, 0), Fixtures.especialidade(1L, "Pilates"),
+                camila, Fixtures.sala(3L, "Sala 1"));
+        Fixtures.vincular(aula, ana);
+        Fixtures.vincular(aula, bia);
+    }
+
+    @AfterEach
+    void limpar() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    private List<Notificacao> salvas(int vezes) {
+        ArgumentCaptor<Notificacao> c = ArgumentCaptor.forClass(Notificacao.class);
+        verify(repo, times(vezes)).save(c.capture());
+        return c.getAllValues();
+    }
+
+    private static Authentication auth(String email, String perfil) {
+        return new UsernamePasswordAuthenticationToken(email, "x", List.of(new SimpleGrantedAuthority(perfil)));
+    }
+
+    private static Funcionario funcionario(long id, Role role, Boolean status) {
+        Secretaria s = new Secretaria();
+        s.setId(id);
+        s.setRole(role);
+        s.setStatus(status);
+        return s;
+    }
+
+    @Test
+    void aulaAgendadaAvisaProfessorEAlunosEEnviaPushParaQuemTemCelular() {
+        when(dispositivos.findByDestinatarioTipoAndDestinatarioId(TipoDestinatario.ALUNO, 1L))
+                .thenReturn(List.of(new DispositivoPush("ExponentPushToken[ana]")));
+
+        service.aulaAgendada(aula);
+
+        List<Notificacao> n = salvas(3);
+        Notificacao prof = n.stream().filter(x -> x.getDestinatarioTipo() == TipoDestinatario.FUNCIONARIO).findFirst().orElseThrow();
+        assertEquals(5L, prof.getDestinatarioId());
+        assertEquals(TipoNotificacao.AULA_AGENDADA, prof.getTipo());
+        assertEquals("Pilates em 08/12 às 09:00 (Sala 1), com 2 aluno(s).", prof.getMensagem());
+        assertTrue(n.stream().anyMatch(x -> x.getMensagem().equals("Pilates em 08/12 às 09:00 (Sala 1) com Camila.")));
+        assertEquals(LocalDateTime.of(2026, 12, 5, 12, 0), prof.getCriadaEm());
+        verify(push).enviar(eq(List.of("ExponentPushToken[ana]")), eq("Aula agendada"), anyString(), anyMap());
+        verify(push, times(1)).enviar(any(), any(), any(), any());
+    }
+
+    @Test
+    void aulaSemProfessorEspecialidadeNemAlunos() {
+        Agendamento vazia = new Agendamento();
+        vazia.setId(11L);
+        service.aulaAgendada(vazia);
+        service.aulaCancelada(vazia, null);
+        verify(repo, never()).save(any());
+        assertEquals("aula", NotificacaoService.descreverAula(vazia));
+    }
+
+    @Test
+    void aulaCanceladaIndicaQuemRecebeuOCreditoDeVolta() {
+        service.aulaCancelada(aula, Map.of(1L, true, 2L, false));
+
+        List<Notificacao> n = salvas(3);
+        Notificacao paraAna = n.stream().filter(x -> x.getDestinatarioTipo() == TipoDestinatario.ALUNO
+                && x.getDestinatarioId() == 1L).findFirst().orElseThrow();
+        assertTrue(paraAna.getMensagem().endsWith("O crédito voltou para o seu pacote."));
+        Notificacao paraBia = n.stream().filter(x -> x.getDestinatarioTipo() == TipoDestinatario.ALUNO
+                && x.getDestinatarioId() == 2L).findFirst().orElseThrow();
+        assertEquals("A aula de Pilates em 08/12 às 09:00 (Sala 1) foi cancelada.", paraBia.getMensagem());
+    }
+
+    @Test
+    void alunosIncluidosERetiradosDeUmaAulaExistente() {
+        service.alunosAlterados(aula, List.of(ana), List.of(bia));
+        List<Notificacao> n = salvas(2);
+        assertEquals(TipoNotificacao.AULA_AGENDADA, n.get(0).getTipo());
+        assertEquals(TipoNotificacao.AULA_CANCELADA, n.get(1).getTipo());
+        assertEquals(2L, n.get(1).getDestinatarioId());
+    }
+
+    @Test
+    void lembreteDe48hTrazARegraDas24h() {
+        AgendamentoAluno vinculo = aula.getAgendamentoAlunos().stream()
+                .filter(v -> v.getAluno() == ana).findFirst().orElseThrow();
+
+        service.lembreteConfirmacao(vinculo);
+
+        Notificacao n = salvas(1).get(0);
+        assertEquals(TipoNotificacao.CONFIRMAR_PRESENCA, n.getTipo());
+        assertEquals(TipoDestinatario.ALUNO, n.getDestinatarioTipo());
+        assertTrue(n.getMensagem().contains(NotificacaoService.REGRA_24H));
+        assertEquals(10L, n.getAgendamentoId());
+    }
+
+    @Test
+    void confirmacaoVaiParaSecretariaEAdministracaoAtivas() {
+        when(funcionarios.findByRoleIn(NotificacaoService.GESTAO)).thenReturn(List.of(
+                funcionario(20L, Role.SECRETARIA, true), funcionario(21L, Role.ADMINISTRADOR, null),
+                funcionario(22L, Role.SECRETARIA, false)));
+
+        service.alunoConfirmouPresenca(ana, aula);
+
+        List<Notificacao> n = salvas(2);
+        assertEquals(List.of(20L, 21L), n.stream().map(Notificacao::getDestinatarioId).toList());
+        assertEquals("Ana confirmou presença na aula de Pilates em 08/12 às 09:00 (Sala 1) com Camila.",
+                n.get(0).getMensagem());
+    }
+
+    @Test
+    void cancelamentoDoAlunoAvisaGestaoEProfessorComARegraDoCredito() {
+        when(funcionarios.findByRoleIn(any())).thenReturn(List.of(funcionario(20L, Role.SECRETARIA, true)));
+
+        service.alunoCancelouPresenca(ana, aula, true);
+        service.alunoCancelouPresenca(ana, aula, false);
+
+        List<Notificacao> n = salvas(4);
+        assertTrue(n.get(0).getMensagem().contains("menos de 24h: o crédito foi descontado"));
+        assertEquals(5L, n.get(1).getDestinatarioId());
+        assertTrue(n.get(2).getMensagem().contains("24h ou mais: o crédito não foi descontado"));
+        assertEquals(TipoNotificacao.PRESENCA_CANCELADA, n.get(3).getTipo());
+    }
+
+    @Test
+    void ausenciaComDatasOuDiasDaSemana() {
+        when(funcionarios.findByRoleIn(any())).thenReturn(List.of(funcionario(20L, Role.SECRETARIA, true)));
+        Ausencia porData = new Ausencia();
+        porData.setProfessor(camila);
+        porData.setDataInicio(LocalDateTime.of(2026, 12, 10, 8, 0));
+        porData.setDataFim(LocalDateTime.of(2026, 12, 10, 12, 0));
+        porData.setMotivo(" Médico ");
+        Ausencia porDia = new Ausencia();
+        porDia.setDiaSemanaInicio(DiaSemana.SEGUNDA);
+        porDia.setDiaSemanaFim(DiaSemana.SEXTA);
+        Ausencia mesmoDia = new Ausencia();
+        mesmoDia.setDiaSemanaInicio(DiaSemana.SEGUNDA);
+        mesmoDia.setDiaSemanaFim(DiaSemana.SEGUNDA);
+        Ausencia soInicio = new Ausencia();
+        soInicio.setDataInicio(LocalDateTime.of(2026, 12, 10, 8, 0));
+        soInicio.setMotivo(" ");
+
+        service.ausenciaProfessor(porData);
+        service.ausenciaProfessor(porDia);
+        service.ausenciaProfessor(mesmoDia);
+        service.ausenciaProfessor(soInicio);
+        service.ausenciaProfessor(new Ausencia());
+
+        List<String> m = salvas(5).stream().map(Notificacao::getMensagem).toList();
+        assertEquals("Camila informou ausência de 10/12 às 08:00 até 10/12 às 12:00. Motivo: Médico", m.get(0));
+        assertEquals("Um professor informou ausência (SEGUNDA a SEXTA).", m.get(1));
+        assertEquals("Um professor informou ausência (SEGUNDA).", m.get(2));
+        assertEquals("Um professor informou ausência de 10/12 às 08:00.", m.get(3));
+        assertEquals("Um professor informou ausência.", m.get(4));
+    }
+
+    @Test
+    void pushEsperaACommitDaTransacao() {
+        when(dispositivos.findByDestinatarioTipoAndDestinatarioId(any(), any()))
+                .thenReturn(List.of(new DispositivoPush("ExponentPushToken[x]")));
+        TransactionSynchronizationManager.initSynchronization();
+
+        service.criar(TipoDestinatario.ALUNO, 1L, TipoNotificacao.AULA_AGENDADA, "T", "M", null);
+        verify(push, never()).enviar(any(), any(), any(), any());
+
+        for (TransactionSynchronization s : TransactionSynchronizationManager.getSynchronizations()) {
+            s.afterCommit();
+        }
+        verify(push).enviar(any(), eq("T"), eq("M"), anyMap());
+    }
+
+    @Test
+    void aposCommitSemTransacaoExecutaNaHora() {
+        AtomicInteger c = new AtomicInteger();
+        NotificacaoService.aposCommit(c::incrementAndGet);
+        assertEquals(1, c.get());
+    }
+
+    @Test
+    void mensagemLongaECortada() {
+        String longa = "x".repeat(600);
+        assertEquals(500, NotificacaoService.limitar(longa, 500).length());
+        assertEquals("curta", NotificacaoService.limitar("curta", 500));
+    }
+
+    @Test
+    void listarEContarDoAlunoLogado() {
+        when(alunos.findByEmail("ana@t.com")).thenReturn(Optional.of(ana));
+        Notificacao n = new Notificacao(TipoDestinatario.ALUNO, 1L, TipoNotificacao.AULA_AGENDADA, "T", "M", 10L,
+                LocalDateTime.of(2026, 12, 5, 12, 0));
+        n.setId(7L);
+        when(repo.findTop50ByDestinatarioTipoAndDestinatarioIdOrderByIdDesc(TipoDestinatario.ALUNO, 1L)).thenReturn(List.of(n));
+        when(repo.countByDestinatarioTipoAndDestinatarioIdAndLidaFalse(TipoDestinatario.ALUNO, 1L)).thenReturn(3L);
+
+        List<NotificacaoDTO> lista = service.listar(auth("ana@t.com", "ALUNO"));
+
+        assertEquals(1, lista.size());
+        assertEquals(7L, lista.get(0).id());
+        assertFalse(lista.get(0).lida());
+        assertEquals(3L, service.contarNaoLidas(auth("ana@t.com", "ALUNO")));
+    }
+
+    @Test
+    void funcionarioMarcaComoLida() {
+        when(funcionarios.findByEmail("sec@t.com")).thenReturn(Optional.of(funcionario(20L, Role.SECRETARIA, true)));
+        Notificacao n = new Notificacao(TipoDestinatario.FUNCIONARIO, 20L, TipoNotificacao.PRESENCA_CONFIRMADA,
+                "T", "M", null, LocalDateTime.now());
+        when(repo.findByIdAndDestinatarioTipoAndDestinatarioId(7L, TipoDestinatario.FUNCIONARIO, 20L)).thenReturn(Optional.of(n));
+        when(repo.marcarTodasComoLidas(TipoDestinatario.FUNCIONARIO, 20L)).thenReturn(4);
+        Authentication sec = auth("sec@t.com", "SECRETARIA");
+
+        service.marcarComoLida(sec, 7L);
+        service.marcarComoLida(sec, 7L);
+
+        assertTrue(n.isLida());
+        verify(repo, times(1)).save(n);
+        assertEquals(4, service.marcarTodasComoLidas(sec));
+        assertThrows(EntidadeNaoEncontradaException.class, () -> service.marcarComoLida(sec, 8L));
+    }
+
+    @Test
+    void usuarioDesconhecido() {
+        assertThrows(EntidadeNaoEncontradaException.class, () -> service.listar(null));
+        assertThrows(EntidadeNaoEncontradaException.class,
+                () -> service.listar(new UsernamePasswordAuthenticationToken(null, "x", List.of())));
+        assertThrows(EntidadeNaoEncontradaException.class, () -> service.listar(auth("x@t.com", "ALUNO")));
+        assertThrows(EntidadeNaoEncontradaException.class, () -> service.listar(auth("x@t.com", "PROFESSOR")));
+    }
+
+    @Test
+    void registraTokenValidoEPassaODispositivoParaQuemLogou() {
+        when(funcionarios.findByEmail("prof5@teste.com")).thenReturn(Optional.of(camila));
+        DispositivoPush existente = new DispositivoPush("ExponentPushToken[abc]");
+        existente.vincular(TipoDestinatario.ALUNO, 1L, LocalDateTime.MIN);
+        when(dispositivos.findByToken("ExponentPushToken[abc]")).thenReturn(Optional.of(existente));
+
+        service.registrarDispositivo(auth("prof5@teste.com", "PROFESSOR"), " ExponentPushToken[abc] ");
+
+        assertEquals(TipoDestinatario.FUNCIONARIO, existente.getDestinatarioTipo());
+        assertEquals(5L, existente.getDestinatarioId());
+        assertEquals(LocalDateTime.of(2026, 12, 5, 12, 0), existente.getAtualizadoEm());
+        verify(dispositivos).save(existente);
+    }
+
+    @Test
+    void registraTokenNovo() {
+        when(alunos.findByEmail("ana@t.com")).thenReturn(Optional.of(ana));
+        when(dispositivos.findByToken(any())).thenReturn(Optional.empty());
+
+        service.registrarDispositivo(auth("ana@t.com", "ALUNO"), "ExpoPushToken[novo]");
+
+        ArgumentCaptor<DispositivoPush> c = ArgumentCaptor.forClass(DispositivoPush.class);
+        verify(dispositivos).save(c.capture());
+        assertEquals("ExpoPushToken[novo]", c.getValue().getToken());
+        assertEquals(1L, c.getValue().getDestinatarioId());
+    }
+
+    @Test
+    void recusaTokenInvalido() {
+        Authentication a = auth("ana@t.com", "ALUNO");
+        assertThrows(OperacaoInvalidaException.class, () -> service.registrarDispositivo(a, null));
+        assertThrows(OperacaoInvalidaException.class, () -> service.registrarDispositivo(a, "abc"));
+        assertThrows(OperacaoInvalidaException.class, () -> service.registrarDispositivo(a, "ExponentPushToken[abc"));
+        assertThrows(OperacaoInvalidaException.class,
+                () -> service.registrarDispositivo(a, "ExponentPushToken[" + "x".repeat(200) + "]"));
+    }
+
+    @Test
+    void removeSoODispositivoDoProprioUsuario() {
+        when(alunos.findByEmail("ana@t.com")).thenReturn(Optional.of(ana));
+        DispositivoPush meu = new DispositivoPush("ExponentPushToken[meu]");
+        meu.vincular(TipoDestinatario.ALUNO, 1L, LocalDateTime.now());
+        DispositivoPush alheio = new DispositivoPush("ExponentPushToken[outro]");
+        alheio.vincular(TipoDestinatario.ALUNO, 2L, LocalDateTime.now());
+        DispositivoPush deFuncionario = new DispositivoPush("ExponentPushToken[func]");
+        deFuncionario.vincular(TipoDestinatario.FUNCIONARIO, 1L, LocalDateTime.now());
+        when(dispositivos.findByToken("ExponentPushToken[meu]")).thenReturn(Optional.of(meu));
+        when(dispositivos.findByToken("ExponentPushToken[outro]")).thenReturn(Optional.of(alheio));
+        when(dispositivos.findByToken("ExponentPushToken[func]")).thenReturn(Optional.of(deFuncionario));
+        Authentication a = auth("ana@t.com", "ALUNO");
+
+        service.removerDispositivo(a, "ExponentPushToken[outro]");
+        service.removerDispositivo(a, "ExponentPushToken[func]");
+        service.removerDispositivo(a, null);
+        service.removerDispositivo(a, "ExponentPushToken[meu]");
+
+        verify(dispositivos).delete(meu);
+        verify(dispositivos, times(1)).delete(any());
+        assertNull(new DispositivoPush().getId());
+    }
+}

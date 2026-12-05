@@ -108,7 +108,7 @@ public class MinhasAusenciasTool implements FerramentaIA {
         dto.setDiaSemanaFim(diaSemana(fim.getDayOfWeek()));
         dto.setMotivo(motivo);
 
-        AusenciaResponseDTO criada = ausenciaService.registrarAusencia(dto);
+        AusenciaResponseDTO criada = ausenciaService.registrarAusencia(dto, true);
         Map<String, Object> resultado = new java.util.HashMap<>(resumo(criada));
         resultado.put("sucesso", true);
         return resultado;

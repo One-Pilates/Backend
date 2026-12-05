@@ -73,6 +73,11 @@ class AgendamentoServicePacoteTest {
     @Mock
     private PacoteAulaService pacoteService;
 
+    @Mock
+
+    private com.onePilates.agendamento.notificacao.service.NotificacaoService notificacaoService;
+
+
     @InjectMocks
     private AgendamentoService service;
 

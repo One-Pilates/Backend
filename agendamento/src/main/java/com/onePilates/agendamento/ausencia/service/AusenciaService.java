@@ -1,6 +1,7 @@
 package com.onePilates.agendamento.ausencia.service;
 
 import com.onePilates.agendamento.ausencia.dto.AusenciaDTO;
+import com.onePilates.agendamento.notificacao.service.NotificacaoService;
 import com.onePilates.agendamento.ausencia.dto.AusenciaResponseDTO;
 import com.onePilates.agendamento.ausencia.repository.AusenciaRepository;
 import com.onePilates.agendamento.exception.EntidadeNaoEncontradaException;
@@ -23,13 +24,23 @@ public class AusenciaService {
     private final AusenciaRepository ausenciaRepository;
     private final ProfessorRepository professorRepository;
 
-    public AusenciaService(AusenciaRepository ausenciaRepository, ProfessorRepository professorRepository) {
+    private final NotificacaoService notificacaoService;
+
+    public AusenciaService(AusenciaRepository ausenciaRepository, ProfessorRepository professorRepository,
+                           NotificacaoService notificacaoService) {
         this.ausenciaRepository = ausenciaRepository;
         this.professorRepository = professorRepository;
+        this.notificacaoService = notificacaoService;
     }
 
     @Transactional
     public AusenciaResponseDTO registrarAusencia(AusenciaDTO dto) {
+        return registrarAusencia(dto, false);
+    }
+
+    /** @param informadaPeloProfessor o próprio professor registrou: a secretaria recebe aviso */
+    @Transactional
+    public AusenciaResponseDTO registrarAusencia(AusenciaDTO dto, boolean informadaPeloProfessor) {
         logger.info("Tentativa de registrar ausência para professor ID: {}", dto.getProfessorId());
         try {
             Professor professor = professorRepository.findById(dto.getProfessorId())
@@ -45,6 +56,9 @@ public class AusenciaService {
 
             Ausencia saved = ausenciaRepository.save(ausencia);
             logger.info("Ausência registrada com sucesso. ID: {}", saved.getId());
+            if (informadaPeloProfessor) {
+                notificacaoService.ausenciaProfessor(saved);
+            }
             return toResponseDTO(saved);
         } catch (Exception e) {
             logger.error("Erro ao registrar ausência", e);
