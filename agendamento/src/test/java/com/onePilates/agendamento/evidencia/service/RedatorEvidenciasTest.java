@@ -43,6 +43,13 @@ class RedatorEvidenciasTest {
     }
 
     @Test
+    void linkPermitidoComPontuacaoNoFimContinuaValido() throws Exception {
+        RedatorEvidencias.Redacao r = redator.validar(
+                "{\"resumo\":\"Veja (https://pubmed.ncbi.nlm.nih.gov/1/).\",\"sugestoes\":[]}", estudos, false);
+        assertThat(r.resumo()).contains("pubmed.ncbi.nlm.nih.gov/1/");
+    }
+
+    @Test
     void urgenciaNaoTemSugestoesEMaximoCinco() throws Exception {
         StringBuilder sb = new StringBuilder("{\"resumo\":\"r\",\"sugestoes\":[");
         for (int i = 0; i < 8; i++) {

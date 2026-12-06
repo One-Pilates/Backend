@@ -13,6 +13,9 @@ import java.util.List;
 @Service
 public class IniciarAplicacaoService {
 
+    private static final SecureRandom random = new SecureRandom();
+
+
     private final AdministradorService administradorService;
     private final AdministradorRepository administradorRepository;
 
@@ -91,7 +94,6 @@ public class IniciarAplicacaoService {
         String caracteres =
                 "0123456789";
 
-        SecureRandom random = new SecureRandom();
 
         int tamanhoSenha = 6;
 

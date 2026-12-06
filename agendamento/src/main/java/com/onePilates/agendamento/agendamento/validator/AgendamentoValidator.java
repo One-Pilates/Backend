@@ -330,152 +330,37 @@ public class AgendamentoValidator {
         }
     }
 
+    /** Valida a criação juntando todas as mensagens de erro; o conflito de horário lança na primeira ocorrência. */
     public List<String> validarCriacao(AgendamentoDTO dto) {
-
         List<String> erros = new ArrayList<>();
-
-        try {
-            validarDataHora(dto.getDataHora());
-        } catch (BusinessException e) {
-            erros.add(e.getMessage());
-        }
-
-        Sala sala = null;
-        Professor professor = null;
-        Especialidade especialidade = null;
-        List<Aluno> alunos = new ArrayList<>();
-
-        try {
-            sala = salaRepository.findById(dto.getSalaId())
-                    .orElseThrow(() -> new EntidadeNaoEncontradaException("Sala não encontrada"));
-        } catch (BusinessException e) {
-            erros.add(e.getMessage());
-        }
-
-        try {
-            professor = professorRepository.findById(dto.getProfessorId())
-                    .orElseThrow(() -> new EntidadeNaoEncontradaException("Professor não encontrado"));
-        } catch (BusinessException e) {
-            erros.add(e.getMessage());
-        }
-
-        try {
-            especialidade = especialidadeRepository.findById(dto.getEspecialidadeId())
-                    .orElseThrow(() -> new EntidadeNaoEncontradaException("Especialidade não encontrada"));
-        } catch (BusinessException e) {
-            erros.add(e.getMessage());
-        }
-
-        try {
-            alunos = alunoRepository.findAllById(dto.getAlunoIds());
-
-            if (alunos.size() != dto.getAlunoIds().size()) {
-                throw new EntidadeNaoEncontradaException("Um ou mais alunos não foram encontrados");
-            }
-
-        } catch (BusinessException e) {
-            erros.add(e.getMessage());
-        }
-
-        // só executa regras dependentes se entidades existirem
-
-        if (professor != null) {
-            try {
-                validarStatusProfessor(professor);
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
-        }
-
-        if (!alunos.isEmpty()) {
-            try {
-                validarStatusAluno(alunos);
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
-        }
-
-        if (sala != null && especialidade != null) {
-            try {
-                validarEspecialidadeSala(sala, especialidade);
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
-        }
-
-        if (professor != null && especialidade != null) {
-            try {
-                validarEspecialidadeProfessor(professor, especialidade);
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
-        }
-
-        if (sala != null) {
-            try {
-                validarLotacaoSala(sala, alunos.size());
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
-
-            try {
-                validarEquipamentosPCD(sala, alunos);
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
-        }
-
-        if (professor != null) {
-            try {
-                validarAusenciaProfessor(professor, dto.getDataHora());
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
-        }
-
-        try {
-            validarConflitosBasicos(dto, dto.getDataHora(), alunos, null);
-        } catch (BusinessException e) {
-            erros.add(e.getMessage());
-        }
-
+        List<Aluno> alunos = validarEntidadesERegras(dto, erros);
+        tentar(erros, () -> validarConflitosBasicos(dto, dto.getDataHora(), alunos, null));
         return erros;
     }
+
+    /** Igual a {@link #validarCriacao}, mas também os conflitos de horário entram na lista em vez de lançar. */
     public List<String> validarCriacaoListandoErros(AgendamentoDTO dto) {
         List<String> erros = new ArrayList<>();
+        List<Aluno> alunos = validarEntidadesERegras(dto, erros);
+        validarConflitosBasicosAcumulativo(dto, dto.getDataHora(), alunos, null, erros);
+        return erros;
+    }
 
-        try {
-            validarDataHora(dto.getDataHora());
-        } catch (BusinessException e) {
-            erros.add(e.getMessage());
-        }
+    /**
+     * Busca sala, professor, especialidade e alunos e roda as regras que dependem deles, guardando cada falha em
+     * {@code erros}. Uma regra só roda se as entidades de que precisa foram encontradas.
+     */
+    private List<Aluno> validarEntidadesERegras(AgendamentoDTO dto, List<String> erros) {
+        tentar(erros, () -> validarDataHora(dto.getDataHora()));
 
-        Sala sala = null;
-        Professor professor = null;
-        Especialidade especialidade = null;
+        Sala sala = buscar(erros, () -> salaRepository.findById(dto.getSalaId())
+                .orElseThrow(() -> new EntidadeNaoEncontradaException("Sala não encontrada")));
+        Professor professor = buscar(erros, () -> professorRepository.findById(dto.getProfessorId())
+                .orElseThrow(() -> new EntidadeNaoEncontradaException("Professor não encontrado")));
+        Especialidade especialidade = buscar(erros, () -> especialidadeRepository.findById(dto.getEspecialidadeId())
+                .orElseThrow(() -> new EntidadeNaoEncontradaException("Especialidade não encontrada")));
+
         List<Aluno> alunos = new ArrayList<>();
-
-        try {
-            sala = salaRepository.findById(dto.getSalaId())
-                    .orElseThrow(() -> new EntidadeNaoEncontradaException("Sala não encontrada"));
-        } catch (BusinessException e) {
-            erros.add(e.getMessage());
-        }
-
-        try {
-            professor = professorRepository.findById(dto.getProfessorId())
-                    .orElseThrow(() -> new EntidadeNaoEncontradaException("Professor não encontrado"));
-        } catch (BusinessException e) {
-            erros.add(e.getMessage());
-        }
-
-        try {
-            especialidade = especialidadeRepository.findById(dto.getEspecialidadeId())
-                    .orElseThrow(() -> new EntidadeNaoEncontradaException("Especialidade não encontrada"));
-        } catch (BusinessException e) {
-            erros.add(e.getMessage());
-        }
-
         try {
             alunos = alunoRepository.findAllById(dto.getAlunoIds());
             if (alunos.size() != dto.getAlunoIds().size()) {
@@ -484,66 +369,45 @@ public class AgendamentoValidator {
         } catch (BusinessException e) {
             erros.add(e.getMessage());
         }
+        List<Aluno> encontrados = alunos;
 
-        // só executa regras dependentes se entidades existirem
         if (professor != null) {
-            try {
-                validarStatusProfessor(professor);
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
+            tentar(erros, () -> validarStatusProfessor(professor));
         }
-
-        if (!alunos.isEmpty()) {
-            try {
-                validarStatusAluno(alunos);
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
+        if (!encontrados.isEmpty()) {
+            tentar(erros, () -> validarStatusAluno(encontrados));
         }
-
         if (sala != null && especialidade != null) {
-            try {
-                validarEspecialidadeSala(sala, especialidade);
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
+            tentar(erros, () -> validarEspecialidadeSala(sala, especialidade));
         }
-
         if (professor != null && especialidade != null) {
-            try {
-                validarEspecialidadeProfessor(professor, especialidade);
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
+            tentar(erros, () -> validarEspecialidadeProfessor(professor, especialidade));
         }
-
         if (sala != null) {
-            try {
-                validarLotacaoSala(sala, alunos.size());
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
-
-            try {
-                validarEquipamentosPCD(sala, alunos);
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
+            tentar(erros, () -> validarLotacaoSala(sala, encontrados.size()));
+            tentar(erros, () -> validarEquipamentosPCD(sala, encontrados));
         }
-
         if (professor != null) {
-            try {
-                validarAusenciaProfessor(professor, dto.getDataHora());
-            } catch (BusinessException e) {
-                erros.add(e.getMessage());
-            }
+            tentar(erros, () -> validarAusenciaProfessor(professor, dto.getDataHora()));
         }
+        return encontrados;
+    }
 
-        // 🔑 Aqui usamos o acumulativo para não lançar exceção
-        validarConflitosBasicosAcumulativo(dto, dto.getDataHora(), alunos, null, erros);
+    private static void tentar(List<String> erros, Runnable regra) {
+        try {
+            regra.run();
+        } catch (BusinessException e) {
+            erros.add(e.getMessage());
+        }
+    }
 
-        return erros;
+    private static <T> T buscar(List<String> erros, java.util.function.Supplier<T> busca) {
+        try {
+            return busca.get();
+        } catch (BusinessException e) {
+            erros.add(e.getMessage());
+            return null;
+        }
     }
 
     public void validarConflitosBasicosAcumulativo(

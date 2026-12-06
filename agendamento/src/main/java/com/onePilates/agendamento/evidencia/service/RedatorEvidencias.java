@@ -128,11 +128,20 @@ public class RedatorEvidencias {
     private static boolean contemLinkDesconhecido(String texto, Set<String> permitidos) {
         Matcher m = URL.matcher(texto);
         while (m.find()) {
-            String link = m.group().replaceAll("[).,;]+$", "");
+            String link = removerPontuacaoFinal(m.group());
             if (!permitidos.contains(link)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Tira ")", ".", ",", ";" do fim do link, sem regex (a regex anterior tinha backtracking). */
+    private static String removerPontuacaoFinal(String link) {
+        int fim = link.length();
+        while (fim > 0 && ").,;".indexOf(link.charAt(fim - 1)) >= 0) {
+            fim--;
+        }
+        return link.substring(0, fim);
     }
 }

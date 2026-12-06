@@ -86,7 +86,9 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .csrf(csrf -> csrf.disable())
+                // API sem sessão nem cookie: o token JWT vai no cabeçalho Authorization, que o navegador não envia
+                // sozinho em outro site. Sem cookie de sessão não há o que um ataque CSRF aproveitar.
+                .csrf(csrf -> csrf.disable()) // NOSONAR S4502: API stateless autenticada por cabeçalho
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/**").permitAll()

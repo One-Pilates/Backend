@@ -130,6 +130,9 @@ public class GroqClient {
             return texto;
         } catch (IllegalArgumentException e) {
             throw e;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Transcrição de áudio interrompida", e);
         } catch (Exception e) {
             throw new RuntimeException("Falha ao transcrever áudio na IA: " + e.getMessage(), e);
         }
@@ -281,6 +284,9 @@ public class GroqClient {
 
             return message;
 
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Chamada à Groq interrompida", e);
         } catch (Exception e) {
             throw new RuntimeException("Falha ao obter resposta da Groq: " + e.getMessage(), e);
         }

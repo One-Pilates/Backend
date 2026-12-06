@@ -17,7 +17,6 @@ import java.nio.file.Paths;
 
 @RestController
 @RequestMapping("/api/imagens")
-@CrossOrigin(origins = "*")
 public class ImagemController {
 
     private static final Path DIRETORIO_IMAGENS = Paths.get("imagens").toAbsolutePath().normalize();

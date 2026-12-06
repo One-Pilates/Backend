@@ -194,4 +194,18 @@ class GroqClientTest {
         assertThatThrownBy(() -> client.transcreverAudio(new byte[]{1}, "a.mp3", "audio/mpeg"))
                 .hasMessageContaining("status 429");
     }
+
+    @Test
+    void interrupcaoNaChamadaRestauraOFlagDaThread() throws Exception {
+        doThrow(new InterruptedException("parou")).when(http).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+        try {
+            assertThatThrownBy(() -> client.chatComTools(List.of(), null, 0.1, 10)).hasMessageContaining("interrompida");
+            assertThat(Thread.interrupted()).isTrue(); // lê e limpa o flag
+            assertThatThrownBy(() -> client.transcreverAudio(new byte[]{1, 2}, "a.m4a", "audio/m4a"))
+                    .hasMessageContaining("interrompida");
+            assertThat(Thread.interrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+    }
 }

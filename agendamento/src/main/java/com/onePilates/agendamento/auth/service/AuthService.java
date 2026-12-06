@@ -38,11 +38,23 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.Random;
+import java.security.SecureRandom;
+import java.time.ZoneId;
 import java.util.stream.Collectors;
 
 @Service
 public class AuthService {
+
+    /** Código de verificação de troca de senha: precisa ser imprevisível, por isso SecureRandom (um só, reaproveitado). */
+    private static final SecureRandom GERADOR_CODIGO = new SecureRandom();
+
+    /** Minutos desde a criação do código, com fuso explícito para a conta não variar com horário de verão. */
+    private static long minutosDesde(LocalDateTime momento) {
+        if (momento == null) return Long.MAX_VALUE; // sem data de criação: trata como expirado
+        ZoneId fuso = ZoneId.systemDefault();
+        return Duration.between(momento.atZone(fuso), java.time.ZonedDateTime.now(fuso)).toMinutes();
+    }
+
 
     private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
 
@@ -213,7 +225,7 @@ public class AuthService {
             }
             Funcionario funcionario = buscarFuncionarioPorEmail(email);
 
-            String codigoVerificacao = String.format("%05d", new Random().nextInt(100000));
+            String codigoVerificacao = String.format("%05d", GERADOR_CODIGO.nextInt(100000));
             funcionario.setCodigoVerificacao(codigoVerificacao);
             funcionario.setDataUltimaCriacaoCodigo(LocalDateTime.now());
 
@@ -250,7 +262,7 @@ public class AuthService {
     private String criarCodigoVerificacaoAluno(String email) {
         Aluno aluno = buscarAlunoPorEmail(email);
 
-        String codigoVerificacao = String.format("%05d", new Random().nextInt(100000));
+        String codigoVerificacao = String.format("%05d", GERADOR_CODIGO.nextInt(100000));
         aluno.setCodigoVerificacao(codigoVerificacao);
         aluno.setDataUltimaCriacaoCodigo(LocalDateTime.now());
         alunoRepository.save(aluno);
@@ -278,7 +290,7 @@ public class AuthService {
         if (aluno.getCodigoVerificacao() == null || !aluno.getCodigoVerificacao().equals(codigoVerificacao)) {
             throw new CodigoInvalidoException("Código inválido");
         }
-        if (Duration.between(aluno.getDataUltimaCriacaoCodigo(), LocalDateTime.now()).toMinutes() > 5) {
+        if (minutosDesde(aluno.getDataUltimaCriacaoCodigo()) > 5) {
             throw new CodigoExpiradoException("Código expirado");
         }
         return true;
@@ -298,10 +310,7 @@ public class AuthService {
                 throw new CodigoInvalidoException("Código inválido");
             }
 
-            LocalDateTime agora = LocalDateTime.now();
-            Duration diferenca = Duration.between(funcionario.getDataUltimaCriacaoCodigo(), agora);
-
-            if (diferenca.toMinutes() > 5) {
+            if (minutosDesde(funcionario.getDataUltimaCriacaoCodigo()) > 5) {
                 throw new CodigoExpiradoException("Código expirado");
             }
 

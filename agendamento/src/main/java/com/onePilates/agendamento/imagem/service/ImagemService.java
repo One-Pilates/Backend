@@ -111,5 +111,22 @@ public class ImagemService {
     }
 
     public record DownloadImagem(byte[] conteudo, String contentType) {
+
+        @Override
+        public boolean equals(Object o) {
+            return this == o || (o instanceof DownloadImagem outro
+                    && java.util.Arrays.equals(conteudo, outro.conteudo) && java.util.Objects.equals(contentType, outro.contentType));
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hash(contentType) + java.util.Arrays.hashCode(conteudo);
+        }
+
+        /** Não imprime os bytes do arquivo (podem ser dados de saúde), só o tamanho. */
+        @Override
+        public String toString() {
+            return "DownloadImagem[contentType=" + contentType + ", conteudo=" + (conteudo == null ? 0 : conteudo.length) + " bytes]";
+        }
     }
 }
